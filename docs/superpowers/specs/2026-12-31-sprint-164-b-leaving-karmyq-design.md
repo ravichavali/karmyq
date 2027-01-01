@@ -1,7 +1,7 @@
 # Sprint 164 PR B: Leaving Karmyq — Design Spec
 
 **Date:** 2026-12-31
-**Status:** Draft for planning review round 1
+**Status:** Draft for planning review round 2
 **Version:** derived from live master at merge time
 **Planning branch:** `docs/sprint-164-basics-and-safety` → **Sprint branch:** `feature/sprint-164-leaving-karmyq`
 **Base:** live master after PR A has merged and deployed
@@ -33,9 +33,10 @@ Planning defaults, open to the maintainer's change:
 | B1 | No waiting period and no undo. The page says so and asks for the password. | "At once" was the choice, and a hidden copy kept for undo would make it untrue. |
 | B2 | The only admin of a community with other active members must hand over first. A community whose only active member is leaving is archived. | A community must never be left without an admin (`staffTransitions.ts`, `LAST_ADMIN`), and a person alone must not be trapped by that rule. |
 | B3 | Exchanges in progress are cancelled, and the other person is told that the exchange was cancelled. | Refusing to let someone leave until every exchange is finished could trap a person who needs to go. |
-| B4 | The last platform admin cannot delete their account. | PR C sends some private notes to platform admins. Grants are operator SQL only (ADR-105). |
+| B4 | The last platform admin cannot delete their account. Simulated accounts with the role don't count as another one. | PR C sends some private notes to platform admins. Grants are operator SQL only (ADR-105). |
 | B5 | An account at `@test.karmyq.com` can't be deleted. | Their shared password is public, and `/demo` depends on them. |
 | B6 | A private note already sent to a community's admins stays until its own end date, without the writer's name (PR C). | A concern about someone else's safety shouldn't vanish because the person who raised it left. |
+| B7 | The page says "Your account is deleted" only when everything in the table below is done. If something fails on the way, it says that the account is closed and that the erasing isn't finished yet. | "At once" has to be true when we say it. |
 
 ---
 
@@ -46,7 +47,10 @@ One migration, `20261231-account-deletion.sql` (renamed to the build date), unde
 | Object | Shape |
 | --- | --- |
 | `auth.users` | Add `deleted_at timestamptz`. |
-| `auth.account_deletions` | `user_id` (primary key, FK), `requested_at`, `steps_done text[]`, `finish_after`, `finished_at`, `last_error` (a code). Classified `reset` in `tablePolicy.ts`. |
+| `auth.account_deletions` | `user_id` (primary key, FK), `requested_at`, `steps_done text[]`, `erased_at` (every step done and checked), `finish_key_hash` (sha256), `final_pass_after`, `finished_at`, `last_error` (a code). Classified `reset` in `tablePolicy.ts`. |
+| `auth.require_live_account()` | Trigger function, given the person column. On an insert, or, in tables whose words the inventory erases, a change to a word column, it reads the person's row `FOR KEY SHARE` and refuses the write when `deleted_at` is set, unless the transaction has set `karmyq.erasing`. Only the erasure sets that, and a gate holds it to those files. |
+
+**Why a trigger:** a request can pass the sign-in check just before the account closes and write just after. Any insert that points at a person already waits for the deletion's lock on the user row, because the foreign key takes `FOR KEY SHARE`, and then goes through, because the row still exists. The trigger turns that wait into a refusal, in one place, for writers we know and writers added later. It sits on every table the inventory marks as **written by the person**: memberships, asks, matches, standing and provider offers, dibs, profiles, groups, items, messages and conversation membership, activities and sign-ups, norms, nominations, votes and proposals, ratings and reviews, endorsements, skills, invitations, sessions, refresh and push tokens, and settings. It also covers the column of a person who is being endorsed or nominated. A refused write is an ordinary error to a person who has just left. Tables whose words are **kept** (norms, for example) have the insert half only, so a community can still edit a norm that a former member wrote. Records the system writes about finished help (karma, completions) are not covered, because they are kept.
 
 **The user row stays** and becomes: `name = 'A former member'`, `email = '<id>@deleted.invalid'`, a `password_hash` no password can match, `deleted_at = now()`, `sessions_valid_from = 'infinity'`, and NULL for `bio`, `avatar_url`, `invited_by`, `federated_id` and `email_confirmed_at`, with every sharing flag off. Because every reader joins `auth.users` for a name, "A former member" appears everywhere with no reader changed. The address is free at once: signing up with it again makes a new, unconnected account.
 
@@ -57,6 +61,12 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Records | What happens |
 | --- | --- |
 | Sessions, refresh tokens, account tokens, push tokens, email outbox, notification settings, feed settings and dismissals, interests, skills listed, privacy settings, request preferences, their trust settings and their history, social-distance cache, inviter statistics, platform-admin grant, federation mapping | Deleted |
+| Activity log, badges | Deleted. They hold no words of the member's and count toward nobody else; `karma_records` is what others' history rests on, and it stays |
+| Feed events, featured stories of their exchanges (`feed.featured_stories` stores both names) | Deleted |
+| An admin's private note on one of their asks (`requests.request_admin_notes.note`) | Deleted with the ask's words, because it is about them. Notes they wrote as an admin about **other** people's asks stay, by "A former member" |
+| Conflict cases (`governance.conflict_cases`, `conflict_mediators`; no code writes them today) | `description` and `resolution` become `[forgotten]` where they are either person; the row keeps its ids and status. Their mediator rows are deleted |
+| Federation moves (`federation.user_migrations`, its `migration_package`, `notes` and both federated ids) and `federation.federated_users` rows for their `local_id` | Deleted |
+| Event log (`events.event_log`; no code writes it today) | Rows whose payload holds their id are deleted |
 | Founding-circle notes sent from the same address | Deleted, matched on `lower(email)`, **only if the address was confirmed**; otherwise the page explains how to ask |
 | Memberships | `left`, role `member`, the join message cleared; the row stays for counts and history |
 | Asks no match row points at | Deleted, as retention does |
@@ -72,12 +82,14 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Group activities they organized | Open ones are cancelled; title, description and place cleared. Their sign-ups are removed through the counted path |
 | Shared items | Deleted when nobody ever asked to borrow them; otherwise unavailable, with name and description cleared. The borrow outbox payload is cleared |
 | Open nominations, unvoted proposals | Nominations of or by them are withdrawn. A split or merge proposal stays with its community |
+| Community records that only carry who did it: norms, groups, links between communities, merge and split proposals and votes, emergency policy and gateway approvals, federation links and blocked servers, request-type and rule editors | Kept, by "A former member". The words belong to the community |
+| Draft split assignments of an undecided split | Deleted |
 | Invitations | Unused codes stop working and are deleted; the inviter's note is cleared on used ones |
 | Other people's notices that name them | Deleted by `data.actor_id`. Older notices without it are found by the exchange or ask they are about, `join_request` (which stores name, address and message) by `data.user_id`, and `provider_review_received` by the reviews this member wrote |
 | Jobs in Redis and service logs | From PR A on they hold ids. Failed jobs older than 30 days are gone; the guide says that logs age out on their own schedule |
-| Emergency radio enrollment | Already revoked by the `members_emergency_revoke` trigger when a membership ends |
+| Emergency radio enrollment, enrollment requests and admin keys | Revoked by the `members_emergency_revoke` trigger when a membership ends, then deleted: they hold device ids, keys and signatures |
 
-**The gate that keeps this true:** an integration test reads the catalog for every foreign key to `auth.users` and a named list of person columns without one (for example `founding_circle_submissions.email`, `notifications.data`, `federated_users.local_id`), and fails on any the inventory doesn't classify as delete, clear or keep with a reason. A second test creates a member with a row in every classified table **and in every status each table allows**, deletes the account, and searches every text and JSON column of every managed schema for the member's name, address and the unique words planted in each. The positive half finds them all before the deletion, so an empty search cannot pass.
+**The gate that keeps this true:** an integration test reads the catalog for every foreign key to `auth.users` and a named list of person columns without one (for example `founding_circle_submissions.email`, `notifications.data`, `federated_users.local_id`), and fails on any the inventory doesn't classify as delete, clear or keep with a reason. It also fails on a word column (text or JSON) of any classified table that has no decision, on a table in a managed schema with neither a person column nor a line saying it holds nothing about a person, and on a table marked as written by the person that lacks the trigger. A second test creates a member with a row in every classified table **and in every status each table allows**, deletes the account, and searches every text and JSON column of every managed schema for the member's name, address and the unique words planted in each. The positive half finds them all before the deletion, so an empty search cannot pass.
 
 ---
 
@@ -86,25 +98,45 @@ The build turns this table into one typed inventory in `auth-service` that the e
 | Method and path | Auth | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /auth/account/leaving` | member | | What leaving will do for this member now: communities to hand over, communities that will be archived, exchanges to be cancelled, open asks and offers to be closed |
-| `DELETE /auth/account` | member | `password` | 200 when the account is closed; 403 `WRONG_PASSWORD`; 403 `SIMULATED_ACCOUNT`; 409 `HAND_OVER_FIRST` with the communities; 409 `LAST_PLATFORM_ADMIN` |
+| `DELETE /auth/account` | member | `password` | 200 `{ state: 'deleted' }` only when every step is done and checked; 503 `ERASURE_UNFINISHED` with `{ closed: true, finish_key }` when the account is closed and something is still to be erased; 503 `TRY_AGAIN` when nothing was changed; 403 `WRONG_PASSWORD`; 403 `SIMULATED_ACCOUNT`; 409 `HAND_OVER_FIRST` with the communities; 409 `LAST_PLATFORM_ADMIN` |
+| `POST /auth/account/finish` | none | `finish_key` | Runs the steps that are left. 200 `{ state: 'deleted' }`, or 503 `ERASURE_UNFINISHED` again. 400 `LINK_INVALID` for an unknown key. |
 
-`GET /users/:userId` answers 404 for a deleted account. Demo sessions are refused. A wrong password is 403, because the web client answers any 401 by refreshing the sign-in and sending the request again (`apps/frontend/src/lib/api.ts:182`). Both routes are mounted before `/auth`'s shared limiter and after `authMiddleware`: the read with `standard`, `DELETE` with its own instance of `strict` (5 an hour), so both count per member.
+The finish key is made once, sent only in that answer, stored as a hash, and can do nothing but finish this erasure; the member has no sign-in left to ask with. It lives in the open page only. Losing it loses nothing, because the sweep finishes by itself.
+
+`GET /users/:userId` answers 404 for a deleted account. Demo sessions are refused. A wrong password is 403, because the web client answers any 401 by refreshing the sign-in and sending the request again (`apps/frontend/src/lib/api.ts:182`). Both routes are mounted before `/auth`'s shared limiter and after `authMiddleware`: the read with `standard`, `DELETE` with its own instance of `strict` (5 an hour), so both count per member. `finish` has its own instance of `standard`.
 
 ## How the erasure runs
 
-**Step 1, one transaction, before the answer:** lock the user row `FOR UPDATE`; check the password; lock every `auth.platform_admins` row in id order and refuse the last one; then for each community in id order lock the member and admin rows as `lockTargetAndAdmins` does; refuse or archive under B2; set memberships to `left`; rewrite the user row; delete tokens, sessions and address-bearing rows, `join_request` notices included; write the `account_deletions` row. When this commits, the person's name and address are gone, no device works, and nobody can reach them.
+Everything below up to "Checked" happens **before** the member is told that the account is deleted.
 
-**Step 2, at once after the answer:** each remaining group in the table runs in its own transaction, is safe to run twice, and is recorded in `steps_done`.
+**Step 1, close, one transaction:** lock the user row `FOR UPDATE`; check the password; **only then** read the memberships; lock every `auth.platform_admins` row in id order and refuse the last one; for each community in id order lock the member and admin rows as `lockTargetAndAdmins` does; refuse or archive under B2; set memberships to `left`; rewrite the user row; delete tokens, sessions and address-bearing rows, `join_request` notices included; write the `account_deletions` row. When this commits, the person's name and address are gone, no device works, and nobody can reach them. It touches no invitation row, because accepting an invitation locks that row before the user row.
+
+**Step 2, erase, straight after:** each remaining group in the table runs in its own transaction, open work first and then words, is safe to run twice, and is recorded in `steps_done`. A group that fails doesn't stop the others.
+
+**Checked:** one read confirms that no membership is `active` or `pending`, nothing of theirs is open, and every step is in `steps_done`. Then `erased_at` is set and the answer is 200. If a step failed, `request-service` didn't answer, the check finds something, or 20 seconds have passed, the answer is 503 `ERASURE_UNFINISHED`. The account stays closed: reopening it would bring back what is already gone.
 
 **Who writes what.** `services/request-service/src/db/requestStatus.ts` is the only module allowed to write a request's status, and two gates enforce that for requests and standing offers. So everything in the `requests`, `provider` and `inventory` schemas is closed and cleared by `request-service`, through one module, `src/db/closeOpen.ts`, reached at `POST /internal/people/:userId/close`. The route needs the internal secret (as `social-graph-service`'s internal routes do), fails closed without it, and sits under no path the web server proxies. The module takes a person and optionally a second person: PR C uses it with both to close what is open between two people. Whichever of B and C is built first creates it to this contract. `auth-service` writes the other groups itself. Its membership write in step 1 has to share the user row's transaction, so it is added, with its reason, to the list in `tests/regression/sprint-163-admission-authority.test.ts`.
 
 **Lock order in `closeOpen.ts`:** one ask at a time in id order; for each, its pending dibs first, then follow the order the route for that status uses (`requestStatus.ts`: request first for proposals, match first for exchanges in progress, never a request and then a dibs).
 
-**Step 3, one hour later:** every step runs once more, the user row and memberships of step 1 included. A request already past the sign-in check when step 1 committed can still write a row, and a queued completion or endorsement job can retry for about 34 minutes (10 attempts, doubling from 2 seconds); this pass catches both. Then `finished_at` is set.
+**Step 3, a safety net, one hour later:** every step and the check run once more, then `finished_at` is set. Nothing we promise depends on it. It exists for a queued completion or endorsement job, which can retry for about 34 minutes (10 attempts, doubling from 2 seconds), and for a writer nobody thought of; anything it finds is logged as an error, because the trigger should have refused it.
 
-`auth-service` owns all three, with a five-minute sweep built like `voteSweep.ts` that picks up unfinished deletions after a crash or restart. A deletion not finished two hours after it began is logged as an error and reported by the demo health check.
+`auth-service` owns all three, with a five-minute sweep built like `voteSweep.ts` that picks up unfinished deletions after a crash or restart. A deletion with no `erased_at` after ten minutes, or not finished after two hours, is logged as an error and reported by the demo health check.
 
 The three-step shape is deliberate. One transaction over every table would hold locks in every service's tables; and a failure late in it would leave a person who asked to be erased still there.
+
+### Nobody can be let in while they are leaving
+
+Everything that makes a person an active or waiting member takes the same lock as the deletion, **first**, before any member, community or config row: `SELECT 1 FROM auth.users WHERE id = $1 AND deleted_at IS NULL FOR KEY SHARE`. No row means no admission. `FOR KEY SHARE` conflicts with the deletion's `FOR UPDATE` and with nothing else these paths do, so two joins, or a join and a profile save, still run side by side. So either the admission commits first and step 1 then sees that membership, or the deletion commits first and the admission is refused.
+
+| Writer (the list in `sprint-163-admission-authority.test.ts`) | Whose row |
+| --- | --- |
+| `members.ts`: `admitJoin`, and the staff approval in `PUT /:communityId/members/:userId` | The person joining; for an approval, the person being approved |
+| `communities.ts`: `joinExistingPublic`, and creating a community | The caller |
+| `invitationAcceptance.ts`: `admit` | The person accepting, right after the invitation row |
+| `fissionService.ts` `executeSplit`, `fusionService.ts` `executeFusion` | Everyone who will be moved, in id order, right after the proposal row. They then move only people who are still active in the community being split or merged, read again under its lock. Someone who joined in between isn't held yet, so the phase starts again, at most three times, like `withAdmission` |
+
+The helper lives in `packages/shared` and `withAdmission`'s lock order becomes user, member, community, config. The test's list gains a column, "holds the account", and fails for a writer that makes someone active without it. `addRatification` only changes the role of someone already active, whose member row it locks. The trigger on `communities.members` is the backstop.
 
 ---
 
@@ -113,7 +145,10 @@ The three-step shape is deliberate. One transaction over every table would hold 
 | Screen | Change |
 | --- | --- |
 | `pages/settings/account.tsx` | "Leave Karmyq": what goes, what stays, what will be cancelled (from the endpoint, not guessed), and any community to hand over with a link to its members. Then the password and one button, "Delete my account". |
-| After success | `clearAuthSession`, drop every `karmyq_*` key and open drafts, and show a plain page: "Your account is deleted." No survey. |
+| While it runs | "Deleting your account…", with the button off. |
+| After 200 | `clearAuthSession`, drop every `karmyq_*` key and open drafts, and show a plain page: "Your account is deleted." No survey. |
+| After 503 `ERASURE_UNFINISHED` | The same clearing, then: "Your account is closed and your name is gone. Some of your messages or asks are still being erased. This finishes by itself, or you can try again now." The button calls `finish`. It never says "deleted". |
+| No answer at all | "We couldn't tell whether that went through. If signing in no longer works, your account is closed and the rest finishes by itself." |
 | Wherever a former member appears | Name only: no link to a profile, no vouch, no message box. The server already refuses; the screen must not offer. |
 | `pages/about/memory.tsx` | A section on leaving, in the same words as the guide. |
 | `apps/mobile/app/(tabs)/profile.tsx` | "Delete my account" opens the web account page. |
@@ -126,14 +161,19 @@ The three-step shape is deliberate. One transaction over every table would hold 
 | --- | --- | --- | --- |
 | Two admins of one community leaving at the same time | Each sees the other as the remaining admin | The admin rows are locked in the same order; the second waits, then rereads | Crossing test in both orders: one leaves, the other gets 409 |
 | Another admin demoted while this one leaves | Same | Same locks as every demotion (ADR-102) | Crossing test |
-| A join approval, invitation or rejoin in flight | A membership becomes active after step 1 | Step 1 waits on the member row; a brand-new row is caught by step 3 | Crossing test, then step 3 leaves no active membership |
-| An offer accepted while the account closes | An exchange in progress with someone who is gone | Step 2 takes the same request and match locks as accept; step 3 repeats | Both orders end with the exchange cancelled and one notice |
-| A completion or endorsement event still queued | Karma or a trust tie is written for a former member | Karma is right to keep. Both writers of ties in `social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; step 3 removes one that slipped in | Queue each, delete, process it |
-| A profile save already waiting on the user row | The real name comes back after step 1 | Every `UPDATE auth.users` gains `deleted_at IS NULL`; step 3 rewrites the row again | Crossing test: `PUT /users/:id` against deletion |
+| A join, approval, invitation, new community, split or merge in flight | A membership becomes active after the account closed | The account lock above, taken first by both sides | Each of the twelve writes crossed with the deletion in both orders: at the moment of the 200 there is no active or waiting membership |
+| An ask, offer, message, edit or other write in flight | New words or open work appear after the answer | The trigger reads the account under the lock the deletion holds | Each kind held open past the sign-in check, delete, release: refused, and the full search finds nothing at the moment of the 200 |
+| An offer accepted while the account closes | An exchange in progress with someone who is gone | Step 2 takes the same request and match locks as accept, before the answer | Both orders end with the exchange cancelled and one notice |
+| A completion or endorsement event still queued | Karma or a trust tie is written for a former member | Karma is right to keep. Both writers of ties in `social-graph-service` (completion and `reconcileEndorsementPair`) read both accounts `FOR KEY SHARE` in id order and skip if one is deleted | Queue each, delete, process it: no tie |
+| A notice about or to them still queued | A notice with their name, or one nobody will read, appears after the answer | `createNotification` reads the recipient's and the actor's account in the transaction that inserts, and skips if either is deleted. Only the cancelled-exchange notice ignores a deleted actor, because it names nobody | Queue, delete, process: nothing |
+| `request-service` is down or slow | The answer claims what hasn't happened | 503 `ERASURE_UNFINISHED`; `finish` and the sweep carry on from `steps_done` | Stop it mid-deletion: never a 200; start it: `finish` gives 200 |
+| The answer is lost on the way | The member doesn't know | The page's own words above; the sweep | Cut the connection after step 1: erased within one sweep |
+| `finish` and the sweep at once | Steps run twice together | The `account_deletions` row is locked for each step | Both at once: one result |
+| A profile save already waiting on the user row | The real name comes back after step 1 | Every `UPDATE auth.users` gains `deleted_at IS NULL` | Crossing test: `PUT /users/:id` against deletion |
 | Two platform admins leaving at the same time | Each sees the other | All grant rows locked in one order | Crossing test: one leaves, the other gets 409 |
 | A stored refresh token on another device | Silent sign-in | Deleted under the user row lock that PR A's refresh takes | Refresh after deletion: 401 |
 | The page open in a second tab | A form saves for a deleted account | Live account check | 401, then the signed-out page |
-| Deadlock with an admission already holding a member row | Postgres cancels one | One bounded retry of step 1, then 503 with nothing changed | Forced deadlock |
+| Deadlock with a writer that holds a member row and then inserts something by the person, such as a nomination | Postgres cancels one | One bounded retry of step 1, then 503 `TRY_AGAIN` with nothing changed | Forced deadlock |
 | Server stops between steps | Half erased | The sweep resumes from `steps_done` | Kill after each step; the full search finds nothing at the end |
 
 **Screen checks:** component tests before merge; the look on the demo after deploy, with a throwaway account the maintainer makes there. No direct database change on the demo.
@@ -142,14 +182,14 @@ The three-step shape is deliberate. One transaction over every table would hold 
 
 ## What deletion cannot reach
 
-The page and the guide say this plainly: emails already delivered; words other people wrote that mention the person; screenshots; and database backups, which the backup script keeps for seven days (`infrastructure/scripts/backup-db.sh`). The restore note says to run unfinished and newer deletions again after a restore, from the user ids in the service log.
+The page and the guide say this plainly: emails already delivered or already handed to the mail server; words other people wrote that mention the person; screenshots; and database backups, which the backup script keeps for seven days (`infrastructure/scripts/backup-db.sh`). The restore note says to run unfinished and newer deletions again after a restore, from the user ids in the service log.
 
 ## User Guide & Doc Updates
 
 - New guide `docs/guides/leaving-karmyq.md`: before you go, what goes, what stays, what we can't reach.
 - `docs/guides/profile-guide.md`, `docs/guides/your-memory-and-relationships-guide.md`, `docs/guides/community-admin-guide.md` (handing over).
 - `docs/concepts/designed-to-forget.md` and the `/about/memory` page.
-- New ADR, "Deleting an account" (number allocated by the maintainer). Amend ADR-069 (member-asked forgetting now exists) and ADR-106 (leaving by deletion).
+- New ADR, "Deleting an account" (number allocated by the maintainer). Amend ADR-069 (member-asked forgetting now exists) and ADR-106 (leaving by deletion, and the account row first in the lock order).
 - `services/auth-service/CONTEXT.md`, `services/registry.json`, generated landing pages, a restore note in `docs/PRODUCTION_DEPLOYMENT.md`.
 
 ---
@@ -157,16 +197,17 @@ The page and the guide say this plainly: emails already delivered; words other p
 ## Critical Implementation Notes
 
 1. The user row is never deleted. A `DELETE` would cascade into other people's records.
-2. Step 1 alone must make the promise true for name, address and access. Nothing in it may wait for a queue.
+2. Never answer 200 before everything promised is done and checked. Step 1 closes the account; step 2 erases and closes the rest; then the check; then the answer. Anything short of that is 503 `ERASURE_UNFINISHED`, with the account closed. The pass an hour later is a safety net and carries no promise.
 3. Every step is safe to run twice, and all of them do run twice.
 4. The inventory is the behavior: a new table that points at a person fails the gate until someone decides.
 5. Erase karma never. `reputation.karma_records` is off limits (ADR-069).
-6. Lock order: user row, then member rows by community id, then community rows. Match and request locks follow the order of the route that handles that status today.
+6. Lock order: user row, then member rows by community id, then community rows. Every writer that makes someone an active or waiting member takes that person's user row `FOR KEY SHARE` first and refuses a deleted account. Match and request locks follow the order of the route that handles that status today.
 7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
 8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
+12. Every table the inventory marks as written by the person has the `auth.require_live_account()` trigger. Only the erasure may set `karmyq.erasing`.
 
 ## Out of scope, recorded as follow-ups
 
@@ -177,3 +218,6 @@ Downloading your own data; an operator deleting someone else's account; erasing 
 | Round | Result | Rule, sweep and disposition |
 | --- | --- | --- |
 | Self-audit, with one fresh-context reviewer at `06c7d205` | See A's row for the whole pass | For B: `request-service` owns every status write; asks with any match row are cleared; simulated accounts refused; 403 for a wrong password; older notices found by person; profile-save and platform-admin crossings; final pass after the longest retry; ids only in jobs. |
+| Codex round 1 at `6b418636` | See A's row for the whole round. Two P1 and the P2 here, all confirmed in the code. | **5. The answer came before the messages and open work were gone.** Rule: success is reported after the promise is kept, never before. Swept: every promise in the decisions, the table, the screens and the guide, and the block in PR C (already one transaction). Fix: steps 1 and 2 and a check run before the 200; anything less is `ERASURE_UNFINISHED` with a way to finish. |
+| | | **6. Someone could be let into a community after step 1.** Rule: both sides of a race take one lock, and the later one sees the earlier. Swept: all twelve admitting writes, then every other write a person can have in flight (asks, edits, offers, messages, votes, settings, notices, ties), which had the same gap. Fix: the account row first in every admission, and one trigger for everything a person writes. |
+| | | **12 (P2). Tables with words and no decision.** Rule: the inventory is the behavior, so it names every table. Swept: every table in `init.sql` with a person column, a name or free text. Found besides the five: featured stories (which store names), federated user rows, the event log, emergency keys and draft split assignments. Fix: each has a line, and the gate now also fails on an undecided word column or table. |

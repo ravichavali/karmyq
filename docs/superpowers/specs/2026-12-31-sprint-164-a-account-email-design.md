@@ -1,7 +1,7 @@
 # Sprint 164 PR A: Email that gets you back in — Design Spec
 
 **Date:** 2026-12-31
-**Status:** Draft for planning review round 1
+**Status:** Draft for planning review round 2
 **Version:** derived from live master at merge time
 **Planning branch:** `docs/sprint-164-basics-and-safety` → **Sprint branch:** `feature/sprint-164-account-email`
 **Base:** master `432bfd06` (v11.133.9) plus the docs-only Sprint 163 merge records
@@ -59,8 +59,11 @@ One migration, `20261231-account-email.sql`, idempotent, no top-level `BEGIN`/`C
 | `auth.account_tokens` | `id`, `user_id` (FK, cascade), `purpose` (`confirm_email` or `reset_password`), `token_hash` (sha256, unique), `email` (the address it was sent to), `expires_at`, `created_at`. |
 | `notifications.email_outbox` | `id`, `user_id` (FK, cascade), `kind`, `subject_id uuid` (the match or offer it is about, NULL for account email), `state` (`queued`, `sending`, `sent`, `failed`, `dropped`), `attempts`, `next_attempt_at`, `claimed_at`, `created_at`, `sent_at`, `last_error` (a code, never a server's free text). Unique on `(user_id, kind, subject_id)` where `subject_id` is not NULL. |
 | `notifications.global_preferences` | `email_enabled` default becomes TRUE and existing rows become TRUE (A2); add `email_off_key uuid NOT NULL DEFAULT gen_random_uuid()`. |
+| `notifications.preferences` | `email_enabled` default and existing rows become TRUE too. Every `FALSE` there is the old column default, stored when a member changed another switch; no screen has ever offered an email choice. |
+| `notifications.mail_state` | One row: `ready boolean`, `reason` (a code), `checked_at`, `last_ok_at`. Written only by notification-service. |
+| `notifications.mail_ready()` | `STABLE` SQL function, **the one definition of "email works"**: true only when the row says `ready` and was written in the last three minutes. No row, an old row or a stopped sender all mean no. |
 
-Both new tables are classified `reset` in `services/simulation-service/src/fixtures/curatedDemo/tablePolicy.ts`, which hard-fails on an unclassified table. Because the default flips, `updateGlobalPreferences` (whose INSERT writes `FALSE` for an omitted email value) and `shouldSendNotification` (which returns `email_enabled: false` for a member with no row) both change to the new default.
+The three new tables are classified `reset` in `services/simulation-service/src/fixtures/curatedDemo/tablePolicy.ts`, which hard-fails on an unclassified table. Because the default flips, `updateGlobalPreferences` (whose INSERT writes `FALSE` for an omitted email value) and `shouldSendNotification` (which returns `email_enabled: false` for a member with no row) both change to the new default, `TRUE`.
 
 ---
 
@@ -68,22 +71,22 @@ Both new tables are classified `reset` in `services/simulation-service/src/fixtu
 
 | Method and path | Auth | Body | Answer |
 | --- | --- | --- | --- |
-| `GET /auth/capabilities` | none | | `{ email: boolean }` |
-| `POST /auth/password-reset/request` | none | `email` | Always 202 with the same words, whether or not the address has an account. 503 `EMAIL_UNAVAILABLE` when email is off. |
+| `GET /auth/capabilities` | none | | `{ email: boolean }`, which is `mail_ready()` |
+| `POST /auth/password-reset/request` | none | `email` | Always 202 with the same words, whether or not the address has an account. 503 `EMAIL_UNAVAILABLE` when `mail_ready()` is false, before the address is looked at. |
 | `POST /auth/password-reset/complete` | none | `token`, `password` (8 or more characters) | 200, or 400 `LINK_INVALID` for unknown, used and expired alike |
 | `POST /auth/email/confirm` | none | `token` | 200, or 400 `LINK_INVALID` |
-| `POST /auth/email/resend` | member | | 202, also when already confirmed |
+| `POST /auth/email/resend` | member | | 202, also when already confirmed. 503 `EMAIL_UNAVAILABLE` when `mail_ready()` is false. |
 | `GET /auth/email` | member | | `{ email, confirmed }`, the caller's own |
 | `PUT /auth/email` | member | `email`, `password` | 200; 403 `WRONG_PASSWORD`; 403 `SIMULATED_ACCOUNT`; 409 `ADDRESS_CONFIRMED` when already confirmed; 409 `ADDRESS_TAKEN` |
 | `POST /notifications/email-off?key=` | none | | Always 200. Sets `email_enabled = FALSE` for the key's owner. Mounted before `authMiddleware`, like the push router. |
 
 All new routes sit under paths the live web server already proxies (`/api/auth/`, `/api/notifications/`), so the merge needs no nginx change. A demo session is refused on every one that writes.
 
-Sign-up and sign-in treat addresses the same whatever their case: sign-up trims, checks `lower(email)` and answers 409 for a taken one; two sign-ups for one address at the same moment are serialized by an advisory lock on the lowered address. Sign-in tries the exact address first, then a case-insensitive match only when exactly one account has it.
+Sign-up and sign-in treat addresses the same whatever their case: sign-up trims, checks `lower(email)` and answers 409 for a taken one; two sign-ups for one address at the same moment are serialized by an advisory lock on the lowered address. That lock, the new user row, its session and refresh token and the confirmation row are one transaction, so an account never exists half made and nobody can sign in to it, reset it or correct its address before its first tokens are stored. `user_created` is published after the commit. Sign-in tries the exact address first, then a case-insensitive match only when exactly one account has it.
 
 When two old accounts differ only by case, a reset request queues one message for each, sent to the address stored on that account; each link says which spelling it is for.
 
-**When a confirmation email is queued:** at sign-up, after an address is corrected, and when the member presses resend. Existing members get none until they ask for one.
+**When a confirmation email is queued:** at sign-up, after an address is corrected, and when the member presses resend. While email doesn't work, the first two succeed and queue nothing, and the member can press resend later. Existing members get none until they ask for one.
 
 **Limits.** Today `app.use('/auth', rateLimiters.auth, authRoutes)` (`services/auth-service/src/index.ts:60`) gives sign-in, sign-up and refresh together 10 requests per 15 minutes per address on the network. The new routes must not spend that budget, or ten page views would sign a household out. They are mounted before that line, each group with a limiter instance of its own: reads (`capabilities`, `GET /auth/email`) `standard`, after sign-in where there is one; `password-reset/*` and `email/confirm` 10 per 15 minutes; `resend` and `PUT /auth/email` 5 per hour per member, mounted after `authMiddleware`; `email-off` `standard`. **Red case:** eleven page loads, then a refresh still works.
 
@@ -100,13 +103,16 @@ When two old accounts differ only by case, a reset request queues one message fo
 1. **Kinds:** `confirm_email`, `reset_password`, `offer_received`, `offer_accepted`. PR C adds `private_note`. A kind outside the list cannot be queued. The dead `email: true` on the `community_invite` template becomes `false`, and the template flag no longer decides email.
 2. **Tokens are minted by the sender**, just before sending: raw token in memory and in the email, hash in `auth.account_tokens`. Nothing raw is ever in the database, Redis or a log. Minting does not cancel an earlier unexpired token, because a retry after a lost reply would otherwise kill the link that did arrive. Using one deletes every token of that purpose for the member. Completing a reset also confirms the address, because the link reached it, when it is still the member's current one.
 3. **Claim:** `FOR UPDATE SKIP LOCKED`, mark `sending`, commit, send, mark `sent`. A claim older than ten minutes goes back to `queued`. A message may be sent twice after a crash, never lost silently; the `Message-ID` is the row id.
-4. **Checked again at send time:** the address is confirmed (activity kinds), email is on, the account is not deleted, the offer or match is still in the state the message describes. Otherwise `dropped`.
+4. **Who may be written to** is one function, used when an activity email is queued and again just before it is sent. The member's own switch is a veto: if `global_preferences.email_enabled` is `FALSE`, nothing in `notifications.preferences` can turn email back on. If it is `TRUE`, or the member has no row, an event row for that kind with `email_enabled = FALSE` still turns that kind off; `NULL`, which `updateEventPreferences` stores for a switch that wasn't sent, follows the global one. Today `shouldSendNotification` returns the event row **instead of** the global one; for email that changes. It covers every activity kind, PR C's `private_note` included. Confirmation and reset messages are asked for by the member and ignore the switch.
+
+   **Also checked just before sending:** the address is confirmed (activity kinds), the account is not deleted, the offer or match is still in the state the message describes. Otherwise `dropped`.
 5. **Retries:** temporary failures back off, up to 30 minutes for account email and 24 hours for activity email. A permanent refusal is `failed` at once.
 6. **Limits:** at most 3 reset and 3 confirmation messages per member per hour, silently; `MAIL_DAILY_LIMIT` (default 200) across all kinds. Activity and confirmation email together may use 80 percent of it, so nothing but resets can block a reset.
 7. **Addresses never written to:** `@test.karmyq.com` (every demo and simulated person, `services/simulation-service/src/db-user-loader.ts:99`), reserved domains (`.invalid`, `.test`, `.example`, `example.com`, `.localhost`) and PR B's `@deleted.invalid`. The check is in the sender, so no producer can forget it.
 8. **Content:** plain text plus a simple HTML version of the same words. Activity email names the other person and the ask's title, with a link to the ask, and nothing else: no address, phone, note, time or place. A directed (private) ask is called "your private ask", with no item. Every activity message carries the off link and `List-Unsubscribe` with one-click POST (RFC 8058). A mail provider posts to the header's own address with a fixed body, so the key has to be in that address and will reach the web server's log. That is accepted: the key can only switch one member's email off. The link in the message itself opens the page and waits for a press.
 9. **Library:** `nodemailer`, declared in `services/notification-service/package.json` only, exact version chosen at build time after an audit, lockfile spliced surgically by the maintainer-designated dependency-lane holder. SMTP with TLS required, so any provider works. No lifecycle script is needed (`ignore-scripts=true`).
-10. **Settings:** `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_DAILY_LIMIT`, added empty to `.env.example`, `.env.demo.example` and `.env.qa.example` and passed through `infrastructure/docker/docker-compose.prod.yml` and `docker-compose.qa.yml`. `auth-service` receives only `MAIL_ENABLED`. Enabled with a missing value: the service starts, logs which name is missing, and treats email as off for sending. `GET /health` on notification-service reports `mail: off | ok | failing`.
+10. **Settings:** `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `MAIL_DAILY_LIMIT`, added empty to `.env.example`, `.env.demo.example` and `.env.qa.example` and passed through `infrastructure/docker/docker-compose.prod.yml` and `docker-compose.qa.yml`. Only notification-service receives them; `auth-service` gets no mail setting at all, so the two cannot disagree.
+11. **Does email work?** notification-service decides and writes `mail_state` at start-up and every minute. `ready` needs all of: enabled, every setting present and well formed, and a successful connection and sign-in to the mail server in the last ten minutes. A missing value or a refused password therefore means "not ready", with its reason as a code in the row, the log and `GET /health` (`mail: off | incomplete | failing | ok`). Every reader uses `mail_ready()`: `capabilities`, `EMAIL_UNAVAILABLE`, and every insert into the outbox, account and activity kinds alike. While it is false, no outbox row is written by anyone. Rows queued before an outage follow the retry limits above.
 
 ## Exchange notices
 
@@ -117,7 +123,7 @@ When two old accounts differ only by case, a reset request queues one message fo
 - **Offered:** `match_created` gains email kind `offer_received`. Provider offers (`offer_submitted`, `offer_accepted`) send only a phone push today; their payloads gain `offer_id` and `request_id`, and they gain the same two emails.
 - `match_cancelled`'s payload gains `requester_id`, `responder_id` and `cancelled_by`. `match_created`, `match_accepted` and `match_cancelled` join `ONCE_PER` by `match_id`, so a retried job tells nobody twice (gotcha `a-failed-queue-job-runs-again-from-its-start`; the part of BUG-157 this PR touches).
 - **`actor_id`:** every notice that names a person stores that person's id in `data.actor_id`, through one typed helper. PR B erases by it and PR C filters by it. A regression test enumerates the templates: each either sets `actor_id` or is listed as naming nobody.
-- An outbox row is written in the same transaction as its in-app notice, so neither exists without the other. In-app and email preferences are independent: switching off in-app notices does not switch off email.
+- An outbox row is written in the same transaction as its in-app notice. `createNotification` does its preference read, once-only check, insert and outbox insert on **one** client and in one transaction, and tells the live stream after the commit; PR B and PR C add their own checks inside it. In-app and email preferences are independent: switching off in-app notices does not switch off email.
 
 ---
 
@@ -130,7 +136,7 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 - Five places verify tokens on their own and must use the same check: `services/auth-service/src/routes/auth.ts` (`GET /verify`), `services/cleanup-service/src/index.ts`, `services/messaging-service/src/index.ts` (socket), `services/notification-service/src/middleware/sseAuth.ts`, `services/request-service/src/middleware/adminAuth.ts`. A regression test enumerates every `jwt.verify` and `verifyTokenWithRotation` in `services/` and `packages/` and fails on one that is neither the shared path nor listed with its reason.
 - A database failure in the check is a 500, never a 401, so a phone does not take an outage for being signed out (Sprint 158 rule, `auth.ts` `GET /verify`).
 - Long-lived connections outlast a check at the door, and one that only listens never sends anything to check. The chat socket and the notification stream are both checked again every minute and closed when refused; the socket is also checked on every `send_message` and `join_conversation`.
-- **A token made from a token never outlives it.** The two `community-service` issuers copy `iat` and `exp` from the caller's own token instead of starting a new seven days. Without this, a request in flight during a reset would mint a token newer than the valid-from time. A regression test enumerates every `jwt.sign`: sign-in, refresh and the demo session may start a new time, everything else copies. (`services/simulation-service/src/db-user-loader.ts` signs its own tokens for simulated people and is listed with that reason.)
+- **A token made from a token never outlives it.** The two `community-service` issuers copy `iat` and `exp` from the caller's own token instead of starting a new seven days. Without this, a request in flight during a reset would mint a token newer than the valid-from time. A regression test enumerates every `jwt.sign` **and every caller of auth-service's `generateJWT`**. Four places may start a new time, because each has just proved who the person is or made the account: **registration, sign-in, refresh and the demo session**. Everything else copies. Sign-in and refresh take the user row `FOR SHARE` first; registration holds the row it has just inserted, in the transaction that stores its tokens; the demo session's persona can't be reset or deleted. (`services/simulation-service/src/db-user-loader.ts` signs its own tokens for simulated people and is listed with that reason.)
 - The check costs one primary-key read per request, and only one: `community-service` mounts `authMiddleware` router by router, so a single request can pass it eleven times (`services/community-service/src/index.ts:86-196`), and each pool holds five connections. The answer is kept on the request object for that request. A test counts the reads. It is not cached beyond the request: a cache would bring back the delay it removes.
 
 ---
@@ -155,6 +161,8 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 | --- | --- | --- | --- | --- |
 | Reset while a refresh is in flight | The `auth.users` row | The refresh stores a new refresh token after reset revoked them all, and the intruder stays in | Reset locks the user row `FOR UPDATE`. Refresh and sign-in issue tokens inside a transaction that takes the user row `FOR SHARE` first, then reread the refresh token's state, or the password hash that was compared | Crossing test in both orders with `tests/integration/crossingWrite.ts`: after both finish, no refresh token works |
 | A join or leave in flight during a reset | The caller's token | `community-service` returns a fresh token after the reset | The copied `iat` keeps it older than the valid-from time | Reset between the join's commit and its answer: the returned token is refused |
+| A reset, or an address correction, right after sign-up | The new user row | A token is stored for an account someone else has just reset | Registration commits the row and its tokens together, so the other transaction sees both or neither, and a reset deletes what it sees | Registration held open, reset requested for that address: nothing is queued; after the commit a reset revokes the sign-up's tokens |
+| Email stops working after the page was loaded | `mail_state` | The page offers a reset that can't be sent | Every request reads `mail_ready()` again before it queues | Settings incomplete, password refused, sender stopped for three minutes: each gives `EMAIL_UNAVAILABLE` and no outbox row |
 | Two refreshes with one token | The refresh-token row | Both read "unused" | The rotation claims the token in one `UPDATE … WHERE used_at IS NULL` | Two at once: one succeeds, the other follows the existing replay rule |
 | Two presses of one reset link | The token row | Both read "unused" | The token is consumed by `DELETE … RETURNING` in the transaction that writes the password | One 200, one 400 |
 | Confirming an address that has since been corrected | `account_tokens.email` | The old link confirms the new address | Confirmation requires the stored address to equal the current one, under the user row lock | Old link after a correction: 400, still unconfirmed |
@@ -186,11 +194,11 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 3. The reset request answers the same for every address, and the row it may write is one `INSERT … SELECT`, so the work is the same too.
 4. Without an installed live check, production refuses authenticated requests. A database error is a 500, not a 401.
 5. `FOR SHARE` on the user row comes first in every path that issues a token; reset takes `FOR UPDATE` on it.
-6. Only sign-in and refresh start a new `iat`. A token built from another copies its `iat` and `exp`.
+6. Only registration, sign-in, refresh and the demo session start a new `iat`. A token built from another copies its `iat` and `exp`.
 7. The never-write-to list lives in the sender. A new producer cannot bypass it.
 8. A cancelled exchange always reads the same, whoever or whatever cancelled it. B and C depend on that.
-9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
-10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
+9. The email default becomes `TRUE` in `global_preferences`, in `preferences`, in `updateGlobalPreferences` and in `shouldSendNotification`, all together. A member's global off then beats every event row, when queueing and when sending.
+10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; no service reads a mail setting to decide it.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
 12. The new routes never share the limiter of sign-in and refresh.
 13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
@@ -204,3 +212,7 @@ Changing a confirmed address; changing a password while signed in; the weekly su
 | Round | Result | Rule, sweep and disposition |
 | --- | --- | --- |
 | Self-audit, with one fresh-context reviewer at `06c7d205` | 25 findings over the three PRs (7 P1), all confirmed in the code and fixed before the first push | For A: own limiters for the new routes; a minute re-check for a socket that only listens; simulated accounts refused; one live read per request; off link that works for one-click; ids only in jobs and logs; when a confirmation is queued; reserved share for resets; five blocking tests named in the plan. Swept: every `jwt.sign`, `jwt.verify`, limiter mount, event payload and 401 in the three plans. |
+| Codex round 1 at `6b418636` | FAIL: 11 P1 and 1 P2 over the three PRs, all confirmed in the code. Four P1 here. | **1. Registration issues tokens but wasn't in the new-`iat` rule.** Rule: a list of issuers is taken from the code, not from memory. Swept: every `jwt.sign` and every caller of `generateJWT`. Fix: four named issuers, registration's transaction, and a gate that covers callers. |
+| | | **2. auth-service judged email by one setting, the sender by all.** Rule: one fact has one owner and one definition. Swept: every reader of "is email on" and every outbox insert in the three PRs. Fix: `mail_state`, `mail_ready()`, no mail setting in auth-service, and partial settings as a red case. |
+| | | **3. An event row could override the member's off switch.** Rule: a member's off is a veto. Swept: the global reader and writers, the event table's own `FALSE` default (which would have silently switched email off for anyone who ever changed another switch), PR C's email kind. Fix: one function, used at queue and at send. |
+| | | **4. Critical note 9 named the old default.** Rule: a note states the target, not the starting point. Swept: every copied note in the three specs, plans and the handoff. Fix: reworded in all three places. |

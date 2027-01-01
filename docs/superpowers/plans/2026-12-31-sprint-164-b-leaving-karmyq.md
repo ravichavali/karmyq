@@ -6,7 +6,7 @@
 > Plan is `no-deploy`: PR only. Every merge and deploy waits for the maintainer's explicit word.
 
 **Goal:** A member can delete their account at once, and nobody else loses karma or history.
-**Architecture:** `auth-service` rewrites the user row to "A former member" and ends every membership and sign-in in one transaction, then runs a typed inventory of erasure steps that are safe to repeat, once at once and once an hour later.
+**Architecture:** `auth-service` rewrites the user row to "A former member" and ends every membership and sign-in in one transaction, then runs a typed inventory of erasure steps and checks the result **before** it answers. Admissions take the account row first, and one trigger refuses anything else a deleted person still had in flight. A repeat an hour later is only a safety net.
 **Tech Stack:** the canonical stack in `claude.md` → *System Architecture*.
 **Spec:** [PR B design](../specs/2026-12-31-sprint-164-b-leaving-karmyq-design.md)
 
@@ -19,8 +19,9 @@
 | File | Responsibility |
 | --- | --- |
 | `infrastructure/postgres/migrations/<build date>-account-deletion.sql` | Schema in the spec |
-| `services/auth-service/src/services/accountErasure/` (inventory, steps, sweep) | What happens to each kind of record, and running it |
-| `services/auth-service/src/routes/accountDeletion.ts` | The two endpoints |
+| `services/auth-service/src/services/accountErasure/` (inventory, steps, check, sweep) | What happens to each kind of record, running it, and proving it before the answer |
+| `packages/shared/src/accounts/holdLiveAccount.ts` | The account lock every admission and tie writer takes first |
+| `services/auth-service/src/routes/accountDeletion.ts` | The three endpoints |
 | `services/request-service/src/db/closeOpen.ts`, `src/routes/internalClose.ts`, `src/middleware/internalAuth.ts` | Closing and clearing asks, offers, exchanges and items for a person, or between two people. Shared with C: whichever is built first creates `closeOpen.ts` |
 | `apps/frontend/src/components/account/LeaveKarmyq.tsx` | The screen |
 | `docs/guides/leaving-karmyq.md` | The guide |
@@ -28,7 +29,7 @@
 
 ### Existing files to modify
 
-`services/auth-service/src/{index.ts,routes/users.ts}`; `services/request-service/src/index.ts`; both tie writers in `services/social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; compose files (internal secret and address for the two services); `tablePolicy.ts`; `scripts/check-demo-health.js` and the probe that feeds it, `scripts/demo/probe-story-rows.js`; `apps/frontend/src/pages/{settings/account.tsx,about/memory.tsx}` and the components that link a person's name; `apps/mobile/app/(tabs)/profile.tsx`; docs named in the spec.
+`services/auth-service/src/{index.ts,routes/users.ts}`; `services/request-service/src/index.ts`; the admitting writers: `services/community-service/src/{database/admission.ts,routes/members.ts,routes/communities.ts,services/fissionService.ts,services/fusionService.ts,database/voting.ts}` and `services/social-graph-service/src/services/invitationAcceptance.ts`; `services/notification-service/src/services/notificationService.ts`; `packages/shared/package.json` (`exports` and `typesVersions` together); both tie writers in `services/social-graph-service` (completion and `reconcileEndorsementPair`) skip a deleted account; compose files (internal secret and address for the two services); `tablePolicy.ts`; `scripts/check-demo-health.js` and the probe that feeds it, `scripts/demo/probe-story-rows.js`; `apps/frontend/src/pages/{settings/account.tsx,about/memory.tsx}` and the components that link a person's name; `apps/mobile/app/(tabs)/profile.tsx`; docs named in the spec.
 
 ### Gates that must learn about this change
 
@@ -36,23 +37,25 @@
 | --- | --- |
 | `services/request-service/tests/regression/sprint-135-request-status-gate.test.ts` and `sprint-137-offer-status-gate.test.ts` | `closeOpen.ts` calls the existing status helpers; it writes no status of its own |
 | `services/request-service/tests/regression/sprint-132-directed-audience-gate.test.ts` | Each new statement that names `help_requests`, with its reason |
-| `tests/regression/sprint-163-admission-authority.test.ts` | The one membership write in `auth-service`, with its reason |
+| `tests/regression/sprint-163-admission-authority.test.ts` | The one membership write in `auth-service`, with its reason; the new "holds the account" column for all twelve admitting writes |
+| `tests/integration/sprint-163-community-admission.integration.test.ts` | Its crossings still pass with the account lock first |
 
 ---
 
 ## ⚠️ Critical Implementation Notes (read before Task 2)
 
 1. The user row is never deleted. A `DELETE` would cascade into other people's records.
-2. Step 1 alone must make the promise true for name, address and access. Nothing in it may wait for a queue.
+2. Never answer 200 before everything promised is done and checked. Step 1 closes the account; step 2 erases and closes the rest; then the check; then the answer. Anything short of that is 503 `ERASURE_UNFINISHED`, with the account closed. The pass an hour later is a safety net and carries no promise.
 3. Every step is safe to run twice, and all of them do run twice.
 4. The inventory is the behavior: a new table that points at a person fails the gate until someone decides.
 5. Erase karma never. `reputation.karma_records` is off limits (ADR-069).
-6. Lock order: user row, then member rows by community id, then community rows. Match and request locks follow the order of the route that handles that status today.
+6. Lock order: user row, then member rows by community id, then community rows. Every writer that makes someone an active or waiting member takes that person's user row `FOR KEY SHARE` first and refuses a deleted account. Match and request locks follow the order of the route that handles that status today.
 7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
 8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
+12. Every table the inventory marks as written by the person has the `auth.require_live_account()` trigger. Only the erasure may set `karmyq.erasing`.
 
 ---
 
@@ -62,13 +65,13 @@ Same test placement rules as PR A.
 
 | Task | Files | Acceptance and red case |
 | --- | --- | --- |
-| 1 Branch and migration | Branch from live master after A has deployed; migration, `init.sql`, `tablePolicy.ts` | Both appliers and a fresh install agree. **Red:** an unclassified table. |
-| 2 Inventory and its gate | `accountErasure/inventory.ts`, the catalog test | Every foreign key to a person and every named person column is delete, clear or keep with a reason. **Red:** add a table that points at `auth.users` and the gate names it. |
+| 1 Branch and migration | Branch from live master after A has deployed; migration, `init.sql`, `tablePolicy.ts` | Both appliers and a fresh install agree; the trigger is on every table marked as written by the person. **Red:** an unclassified table, a marked table without the trigger, or an admin who can't edit a norm written by a former member. |
+| 2 Inventory and its gate | `accountErasure/inventory.ts`, the catalog test | Every foreign key to a person, every named person column and every word column of those tables is delete, clear or keep with a reason. **Red:** drop the line for `request_admin_notes.note` and the gate names it; add a table that points at `auth.users` and the gate names it. |
 | 3 Tests first | The two integration files | Planted words are found everywhere before deletion and nowhere after; every crossing in the spec fails on a naive version. **Red:** the search passes on an empty database. |
-| 4 Closing the account | Step 1, both endpoints | Password, hand-over, archive and last-platform-admin rules; name, address and access gone when it commits. **Red:** two leaving admins leave a community with none. |
-| 5 Erasing the rest | `closeOpen.ts` and its internal route, steps 2 and 3, sweep, health check | Every step twice gives the same result; a stop after any step is finished by the sweep. **Red:** kill between two steps and the full search still finds a word; the internal route answers without the secret; an ask with a cancelled exchange keeps its text. |
+| 4 Closing the account | Step 1; `holdLiveAccount.ts`; the seven admission files | Password, hand-over, archive and last-platform-admin rules; name, address and access gone when it commits; each admitting write crossed in both orders leaves no active or waiting membership. **Red:** remove the account lock from one writer and its crossing fails; two leaving admins leave a community with none. |
+| 5 Erasing the rest, then answering | `closeOpen.ts` and its internal route, step 2, the check, the endpoints, `finish`, sweep, final pass, health check | The full search finds nothing **at the moment of the 200**, without the final pass. Every step twice gives the same result; a stop after any step is finished by `finish` or the sweep. **Red:** `request-service` is down and the answer is 200; a message held open past the sign-in check is stored after it; kill between two steps and the full search still finds a word; the internal route answers without the secret; an ask with a cancelled exchange keeps its text. |
 | 6 Other people's records | Notices by `actor_id`, reviews, comments, ties, completion projection | Karma totals and other members' histories are identical before and after, by a stored comparison. **Red:** one karma row or match changes. |
-| 7 Web and phone screens | Leave section, former-member display, `/about/memory` | What the page promises comes from the endpoint. No link, vouch or message is offered for a former member. **Red:** an old browser tab still shows the member's name after deletion. |
+| 7 Web and phone screens | Leave section, former-member display, `/about/memory` | What the page promises comes from the endpoint; "deleted" appears only after a 200. No link, vouch or message is offered for a former member. **Red:** an old browser tab still shows the member's name after deletion. |
 | 8 Guides and ADR | As listed in the spec, landing pages regenerated | The guide, the page and the behavior say the same, including what can't be reached. **Red:** the guide promises more than the inventory does. |
 | 9 Contracts | `CONTEXT.md`, `registry.json`, ADR page hashes, promoted tests | Endpoints and tables match. **Red:** the registry lacks an endpoint. |
 | 10 SDLC quality gates | Full diff | Run `/simplify`, `/code-review` and `/security-review`, then process-reviewer once, each with a line of evidence and every finding resolved or answered. **Red:** a finding with no disposition. |

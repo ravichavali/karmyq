@@ -6,7 +6,7 @@
 
 | Branch | State | Read |
 | --- | --- | --- |
-| `docs/sprint-164-basics-and-safety` | Planning. Self-audit done, Codex round 1 next. No build has started. | The specs and plans below |
+| `docs/sprint-164-basics-and-safety` | Planning. Codex round 1 failed (11 P1) and is fixed; round 2 next. No build has started. | The specs and plans below |
 | Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
 ## Sprint 164
@@ -32,8 +32,9 @@
 
 - Three ADR numbers, one per PR, before each PR's guides task.
 - Who holds the dependency lane, before PR A's sender task (one new package, `nodemailer`).
+- Before PR C merges: which real account of theirs becomes the demo's platform admin, and their word on that one SQL grant (ADR-105). It is needed again after every demo reset.
 - An email sending service and its domain records, before email is switched on. Merging doesn't wait for it.
-- Any planning default they want changed: A1 to A5, B1 to B6 and C1 to C8 in the specs.
+- Any planning default they want changed: A1 to A5, B1 to B7 and C1 to C9 in the specs.
 
 ### Critical notes, copied from the specs
 
@@ -44,11 +45,11 @@
 3. The reset request answers the same for every address, and the row it may write is one `INSERT … SELECT`, so the work is the same too.
 4. Without an installed live check, production refuses authenticated requests. A database error is a 500, not a 401.
 5. `FOR SHARE` on the user row comes first in every path that issues a token; reset takes `FOR UPDATE` on it.
-6. Only sign-in and refresh start a new `iat`. A token built from another copies its `iat` and `exp`.
+6. Only registration, sign-in, refresh and the demo session start a new `iat`. A token built from another copies its `iat` and `exp`.
 7. The never-write-to list lives in the sender. A new producer cannot bypass it.
 8. A cancelled exchange always reads the same, whoever or whatever cancelled it. B and C depend on that.
-9. The `FALSE` email default lives in the table, in `updateGlobalPreferences` and in `shouldSendNotification`; all three change together.
-10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present.
+9. The email default becomes `TRUE` in `global_preferences`, in `preferences`, in `updateGlobalPreferences` and in `shouldSendNotification`, all together. A member's global off then beats every event row, when queueing and when sending.
+10. Email off is a supported state, not an error. The PR must deploy cleanly with none of the new settings present. `notifications.mail_ready()` is the only test of whether email works; no service reads a mail setting to decide it.
 11. New tables must be classified in `tablePolicy.ts`, or the demo reset fails.
 12. The new routes never share the limiter of sign-in and refresh.
 13. Simulated accounts can sign in with a public password, so they can't change their address, reset, leave or block.
@@ -56,35 +57,40 @@
 **PR B**
 
 1. The user row is never deleted. A `DELETE` would cascade into other people's records.
-2. Step 1 alone must make the promise true for name, address and access. Nothing in it may wait for a queue.
+2. Never answer 200 before everything promised is done and checked. Step 1 closes the account; step 2 erases and closes the rest; then the check; then the answer. Anything short of that is 503 `ERASURE_UNFINISHED`, with the account closed. The pass an hour later is a safety net and carries no promise.
 3. Every step is safe to run twice, and all of them do run twice.
 4. The inventory is the behavior: a new table that points at a person fails the gate until someone decides.
 5. Erase karma never. `reputation.karma_records` is off limits (ADR-069).
-6. Lock order: user row, then member rows by community id, then community rows. Match and request locks follow the order of the route that handles that status today.
+6. Lock order: user row, then member rows by community id, then community rows. Every writer that makes someone an active or waiting member takes that person's user row `FOR KEY SHARE` first and refuses a deleted account. Match and request locks follow the order of the route that handles that status today.
 7. Cancelling here publishes the same `match_cancelled` event with the same words as any other cancel. It never says that an account was deleted.
 8. Whichever of B and C merges second must classify the other's tables; the gate fails until it does.
 9. Never write the member's address or name to a log while erasing them. Log the user id.
 10. Only `request-service` closes or clears asks, offers, exchanges and items. `auth-service` asks it to, over the internal route.
 11. Every `UPDATE auth.users` in the repository carries `deleted_at IS NULL`, or a waiting save brings the name back.
+12. Every table the inventory marks as written by the person has the `auth.require_live_account()` trigger. Only the erasure may set `karmyq.erasing`.
 
 **PR C**
 
 1. `requests.blocked_pair` is the only definition of a block. No service writes its own version.
-2. The pair lock comes before every other lock, in the block and in every writer it races.
+2. The pair lock comes before every other lock, in the block and in every writer it races, `createNotification` and the email sender's claim included. The check and the write are one transaction.
 3. A refusal never says why. The admin's view of a refused suggestion counts as a disclosure too.
 4. A cancellation caused by a block is word for word an ordinary one.
-5. A note's readers are fixed when it is sent and checked live at every read: both must hold. Nobody is added later.
+5. A note's readers, platform admins included, are stored when it is sent and checked live at every read: both must hold. Only the writer can add anyone later, after seeing who.
 6. The person a note is about is excluded by id in every audience, platform admin included.
 7. Notices, emails, logs and event payloads about a note carry ids only, and never the subject's.
 8. A block or a note never touches karma, trust, standing or feed ranking for anyone else.
 9. Whichever of B and C merges second classifies the other's tables. On deletion, blocks in both directions go; a note keeps its words until C8 and loses the writer's or subject's name through the shared "A former member" row.
 10. Retention (C8) is a new branch in `memoryRetentionJob.ts`, with the same `[forgotten]` word and the same safe-to-run-twice rule.
+11. After a block, the helper never reads the live ask again by any route. The past view comes from the match row and its `past_title`.
+12. Blocking never teaches a name: C9 decides who can be blocked and when a name is listed, and every refusal is the same 404.
+13. Don't merge before a real platform admin exists on the demo and the health check can see one.
 
 ### Planning review
 
 - Self-audit at `06c7d205`, with one fresh-context reviewer: 25 findings (7 P1), all fixed before the first push. Dispositions are in the first row of each spec's planning-review table.
 - Checks not run in the planning session: the planning-document suites (`node scripts/prepush-planning.js check`) and the git hooks, because dependencies aren't installed there. The PR's CI or a machine with the hooks runs them.
-- Codex rounds: none yet.
+- Codex round 1 at `6b418636`: FAIL, 11 P1 and 1 P2, all confirmed and fixed. Each finding's rule, sweep and fix is in the planning-review table of the spec it belongs to.
+- Codex round 2: not run yet.
 
 ## Sprint 163, what is left
 
