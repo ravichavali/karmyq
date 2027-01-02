@@ -45,8 +45,10 @@ const HELPER = '40000000-0000-0000-0000-000000000001';
 const REQUESTER_1 = '40000000-0000-0000-0000-000000000002';
 const REQUESTER_2 = '40000000-0000-0000-0000-000000000003';
 const IDLE = '40000000-0000-0000-0000-000000000004';
-const COMPLETED_1 = new Date('2026-01-01T00:00:00.000Z');
-const COMPLETED_2 = new Date('2026-02-01T00:00:00.000Z');
+// Relative to today: scores count the last 12 months, so fixed dates stopped counting a year later (2027-01-01).
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+const COMPLETED_1 = daysAgo(200);
+const COMPLETED_2 = daysAgo(170);
 
 type Fixture = ReturnType<typeof baseFixture>;
 

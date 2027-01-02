@@ -7,6 +7,9 @@
 
 Manages invitation tracking, social graph computation, and trust path visualization. Enables users to see how they're connected through invitation chains and prioritize help requests from their extended network.
 
+**Sprint 164 PR A (ADR-115).** Tokens are checked against their live account, and a consumed job is logged by its id, never its
+payload.
+
 ## Core Principles
 
 **"Trust flows through relationships"** - The service makes social connections visible and uses invitation paths as a primary trust signal for feed ranking and request matching.

@@ -16,12 +16,11 @@ export async function sendMatchReminders(): Promise<void> {
       SELECT
         m.id,
         m.responder_id,
-        m.requester_id,
+        m.request_id,
+        r.requester_id,
         m.scheduled_at,
         m.travel_time_minutes,
-        r.title,
-        r.request_type,
-        r.payload
+        r.request_type
       FROM requests.matches m
       JOIN requests.help_requests r ON m.request_id = r.id
       WHERE m.status = 'matched'
@@ -40,13 +39,12 @@ export async function sendMatchReminders(): Promise<void> {
     for (const match of result.rows) {
       await publishEvent('match_reminder', {
         match_id: match.id,
+        request_id: match.request_id,
         responder_id: match.responder_id,
         requester_id: match.requester_id,
-        request_title: match.title,
         request_type: match.request_type,
         scheduled_at: match.scheduled_at,
         travel_time_minutes: match.travel_time_minutes,
-        payload: match.payload,
       });
 
       logger.info('Published match_reminder event', {

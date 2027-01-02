@@ -1,7 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { authMiddleware, globalRateLimiter, rateLimiters, normalizeRequestBody } from '@karmyq/shared/middleware';
+import { authMiddleware, installLiveAccountCheck, globalRateLimiter, rateLimiters, normalizeRequestBody } from '@karmyq/shared/middleware';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import { logger } from './config/logger';
 import { pool } from './config/database';
@@ -153,6 +153,8 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 
 // Start server only when run directly (not when imported by tests)
 if (require.main === module) {
+  // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+  installLiveAccountCheck((sql, params) => pool.query(sql, params));
   app.listen(PORT, async () => {
     logger.info(`Social Graph Service running on port ${PORT}`);
     await initEventSubscriber();

@@ -18,7 +18,7 @@ describe('authMiddleware', () => {
     next = jest.fn();
   });
 
-  it('valid token — calls next() and populates req.user with userId', () => {
+  it('valid token — calls next() and populates req.user with userId', async () => {
     const token = jwt.sign(
       { userId: 'u1', email: 'x@x.com', communities: [] },
       secret
@@ -26,46 +26,46 @@ describe('authMiddleware', () => {
     const req = { headers: { authorization: `Bearer ${token}` } } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(req.user?.userId).toBe('u1');
   });
 
-  it('valid token — req.user.communities is the decoded array', () => {
+  it('valid token — req.user.communities is the decoded array', async () => {
     const communities = [{ id: 'c1', name: 'Test', role: 'admin' as const }];
     const token = jwt.sign({ userId: 'u1', email: 'x@x.com', communities }, secret);
     const req = { headers: { authorization: `Bearer ${token}` } } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(req.user?.communities).toHaveLength(1);
     expect(req.user?.communities[0].role).toBe('admin');
   });
 
-  it('missing Authorization header — returns 401', () => {
+  it('missing Authorization header — returns 401', async () => {
     const req = { headers: {} } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
   });
 
-  it('Authorization header without Bearer prefix — returns 401', () => {
+  it('Authorization header without Bearer prefix — returns 401', async () => {
     const token = jwt.sign({ userId: 'u1', email: 'x@x.com', communities: [] }, secret);
     const req = { headers: { authorization: token } } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
   });
 
-  it('expired token — returns 401 with session expired message', () => {
+  it('expired token — returns 401 with session expired message', async () => {
     const token = jwt.sign(
       { userId: 'u1', email: 'x@x.com', communities: [] },
       secret,
@@ -74,7 +74,7 @@ describe('authMiddleware', () => {
     const req = { headers: { authorization: `Bearer ${token}` } } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
@@ -83,12 +83,12 @@ describe('authMiddleware', () => {
     expect(jsonCall.message).toContain('expired');
   });
 
-  it('tampered token — returns 401', () => {
+  it('tampered token — returns 401', async () => {
     const token = jwt.sign({ userId: 'u1', email: 'x@x.com', communities: [] }, 'wrong-secret');
     const req = { headers: { authorization: `Bearer ${token}` } } as any;
     const res = makeResMock() as Response;
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);

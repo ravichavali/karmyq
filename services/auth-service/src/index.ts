@@ -8,12 +8,13 @@ import preferencesRoutes from './routes/preferences'; // Day 8
 import profileTagsRoutes from './routes/profileTags';
 import skillsRoutes from './routes/skills';
 import pushTokensRoutes from './routes/pushTokens';
+import accountEmailRoutes from './routes/accountEmail';
 import foundingCircleRoutes from './routes/foundingCircle';
-import { initDatabase } from './database/db';
+import pool, { initDatabase } from './database/db';
 import { initEventPublisher } from './events/publisher';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import { reportDemoSessionHealth } from './services/demoSessionSelfCheck';
-import { globalRateLimiter, rateLimiters, normalizeRequestBody, authMiddleware } from '@karmyq/shared/middleware';
+import { globalRateLimiter, rateLimiters, normalizeRequestBody, authMiddleware, installLiveAccountCheck } from '@karmyq/shared/middleware';
 import { requestIdMiddleware, sendSuccess, sendInternalError } from '@karmyq/shared/utils/response';
 
 dotenv.config({ quiet: true });
@@ -57,6 +58,8 @@ app.get('/health', (req: any, res) => {
 
 // Routes with specific rate limits
 app.use('/auth/skills', rateLimiters.standard, authMiddleware, skillsRoutes);
+// Ahead of the sign-in routes: their limiter would otherwise count these pages too (Sprint 164).
+app.use('/auth', accountEmailRoutes);
 app.use('/auth', rateLimiters.auth, authRoutes); // Stricter limit for auth
 app.use('/users', rateLimiters.standard, userRoutes);
 app.use('/preferences', rateLimiters.standard, preferencesRoutes); // Day 8
@@ -70,8 +73,7 @@ app.use('/founding-circle', foundingCircleRoutes);
 app.use((err: any, req: any, res: express.Response, _next: express.NextFunction) => {
   req.logger?.error('Unhandled error', err instanceof Error ? err : new Error(String(err)), {
     method: req.method,
-    path: req.path,
-    body: req.body
+    path: req.path
   });
   sendInternalError(
     res,
@@ -86,6 +88,8 @@ async function start() {
   try {
     const dbTimer = logger.timer('database_connection');
     await initDatabase();
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     dbTimer();
     logger.info('Database connected successfully');
 

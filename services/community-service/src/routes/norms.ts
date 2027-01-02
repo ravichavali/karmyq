@@ -180,7 +180,6 @@ router.post('/:communityId/norms', async (req: Request, res: Response) => {
       community_id: communityId,
       norm_id: norm.id,
       created_by,
-      description,
     });
 
     res.status(201).json({

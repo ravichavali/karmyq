@@ -6,11 +6,14 @@ import jwt from 'jsonwebtoken';
 // Bull queue are the external boundary; db.ts (query, withTransaction), the routes, SQL builders and the
 // event module are real.
 const mockQuery = jest.fn();
+// The live account check (Sprint 164) is answered here, so each case still counts only the route's own queries.
+const mockLiveCheck = (sql: unknown) => (String(sql).includes('sessions_valid_from')
+  ? { rows: [{ valid_from: null }], rowCount: 1 } : undefined);
 const mockClientQuery = jest.fn();
 const mockRelease = jest.fn();
 jest.mock('pg', () => ({
   Pool: jest.fn().mockImplementation(() => ({
-    query: (...args: unknown[]) => mockQuery(...args),
+    query: async (...args: unknown[]) => mockLiveCheck(args[0]) ?? mockQuery(...args),
     connect: async () => ({ query: (...args: unknown[]) => mockClientQuery(...args), release: mockRelease }),
   })),
 }));

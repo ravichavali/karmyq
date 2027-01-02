@@ -37,7 +37,7 @@
   },
   {
     "file": "services/cleanup-service/src/jobs/matchReminderJob.ts",
-    "hash": "7522c7d0e1b5f912586a228ab761a7beae86a1bda6e4a021650d65e020272cee",
+    "hash": "7e85758d546f44868c83225642e5bad02ac21353f07616e6f412f9627bc732b6",
     "reason": "Trusted reminders delivered only to matched participants.",
     "label": "m.travel_time_minutes,"
   },
@@ -61,9 +61,9 @@
   },
   {
     "file": "services/notification-service/src/events/subscriber.ts",
-    "hash": "35d70a9bed921249cba3cd6e86032b8e3dd689776e1d8c0dee0c45f52d83d77d",
+    "hash": "8871841d0dfc0c2568f24f8e4e24b690d9d2cd1ece3f40a5ab476c599f369fd8",
     "reason": "Trusted match-created event delivers to its explicit requester.",
-    "label": "SELECT r.title, u.name as requester_name"
+    "label": "match_created: title and helper name"
   },
   {
     "file": "services/notification-service/src/events/subscriber.ts",
@@ -148,12 +148,6 @@
     "hash": "22836db62d4355602ad6e3056cd42c356ca037b754bdc86e75815125b6e3331b",
     "reason": "Scheduling lookup after audience-guarded participant acceptance.",
     "label": "SELECT request_type, payload FROM requests.help_requests WHERE id = $1"
-  },
-  {
-    "file": "services/request-service/src/routes/providerOffers.ts",
-    "hash": "70732bec931d229ae6127497a72d02feb145a4646b3fdb2c1160d4c1e37cf77e",
-    "reason": "Recipient identity after directed reachability validation.",
-    "label": "SELECT requester_id FROM requests.help_requests WHERE id = $1"
   },
   {
     "file": "services/request-service/src/routes/requests.ts",
@@ -247,7 +241,7 @@
   },
   {
     "file": "services/notification-service/src/events/subscriber.ts",
-    "hash": "6d28665b70129f380bdeec3a20759c98fd535a7e9cadea807ef30829aba876c4",
+    "hash": "a81d25814c225e09d66ec5e92dcf5ab6f66b83e0b87e7e40e12573548dffac86",
     "reason": "Dedicated directed delivery selects only open, unexpired canonical requests and live personal targets/active admins; no saved recipient/content is trusted. Missing/deleted/closed/expired requests produce no invitation and are acknowledged as terminal. Notification regressions and real delayed demotion/deletion/lifecycle tests cover this private output contract.",
     "label": "SELECT recipient.id AS user_id"
   },
@@ -328,5 +322,29 @@
     "hash": "8a3546dd663c18290873f80416ed1254d09ee8f9c181f3a4490b9906989de7d4",
     "reason": "Provider-offer party identity only: returns the other party's id when the viewer is the request's requester or the offering provider (R3 C1, any scope, directed included); no request content is returned (Sprint 153).",
     "label": "path context: provider-offer party"
+  },
+  {
+    "file": "services/notification-service/src/events/subscriber.ts",
+    "hash": "e11160a4f53a4f1f331a72645f28a84057cb39bd6c18fa9128b187d38bb57400",
+    "reason": "Provider-offer party identity only: the request's requester and the offering provider, each told about their own offer; no request content is read (Sprint 164).",
+    "label": "provider offer: the two people"
+  },
+  {
+    "file": "services/notification-service/src/events/subscriber.ts",
+    "hash": "fcbc690d8e0c06ff0872b6fb3e7d80e19899bb3181abad7d85e913221ca0ef28",
+    "reason": "Match-accepted event tells only the requester or the match's responder, whichever did not press accept; both are parties to the exchange, directed included (Sprint 164).",
+    "label": "match_accepted: title and accepter name"
+  },
+  {
+    "file": "services/notification-service/src/events/subscriber.ts",
+    "hash": "9e08a3824260a0875a9458e4c75e1feb1e4480bcd5253ea20ca5dd5f0bdb1179",
+    "reason": "Trusted reminder delivered only to the matched helper, while the match is still on; the title is looked up at delivery instead of travelling in the job (Sprint 164).",
+    "label": "match_reminder: title"
+  },
+  {
+    "file": "services/notification-service/src/email/messages.ts",
+    "hash": "549ea51a319872fbf1b6da66b82c1e6f6295c5c8113e463e89a0f0a9a60a1a92",
+    "reason": "Email to one of the two parties of the match or provider offer that its outbox row names. A directed ask is called a private ask in the message, never by its title (tests/integration/sprint-164-account-email.integration.test.ts).",
+    "label": "email: the exchange it is about"
   }
 ]

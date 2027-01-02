@@ -1,4 +1,5 @@
 import Queue from 'bull';
+import { EventPayload, KEEP_FAILED, queuedPayload } from '@karmyq/shared';
 import { withTransaction } from '../database/db';
 
 let queue: Queue.Queue | undefined;
@@ -8,13 +9,13 @@ function notificationQueue() {
   if (!queue) {
     queue = new Queue('karmyq-directed-notifications', process.env.REDIS_URL || 'redis://localhost:6379', {
       redis: { maxRetriesPerRequest: 1, connectTimeout: 2000 },
-      defaultJobOptions: { attempts: 10, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: 100, removeOnFail: false },
+      defaultJobOptions: { attempts: 10, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: 100, removeOnFail: KEEP_FAILED },
     });
     queue.on('error', error => console.error('Directed notification queue error:', error));
   }
   return queue;
 }
-export async function publishDirectedNotification(payload: { request_id: string }) {
+export async function publishDirectedNotification(payload: EventPayload<'directed_request_created'>) {
   // Bounded wait: an uncertain acknowledgement leaves the durable outbox pending. A late add
   // and the relay use the same ID; database recipient uniqueness remains the final arbiter.
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -27,7 +28,9 @@ export async function publishDirectedNotification(payload: { request_id: string 
           if (await existing.getState() === 'failed') await existing.retry();
           return;
         }
-        await notificationQueue().add('directed_request_created', { eventType: 'directed_request_created', payload }, { jobId: id });
+        await notificationQueue().add('directed_request_created', {
+          eventType: 'directed_request_created', payload: queuedPayload('directed_request_created', payload),
+        }, { jobId: id });
       })(),
       new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Directed notification queue timed out')), 2000); }),
     ]);

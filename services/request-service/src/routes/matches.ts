@@ -416,8 +416,7 @@ router.put('/:id/accept', async (req: AuthenticatedRequest, res: Response) => {
       request_id: match.request_id,
       requester_id: match.requester_id,
       responder_id: match.responder_id,
-      request_type: req_payload?.request_type,
-      scheduled_at,
+      accepted_by: user_id,
     });
 
     res.json({
@@ -763,6 +762,9 @@ router.delete('/:id', async (req: AuthenticatedRequest, res: Response) => {
       match_id: id,
       request_id: match.request_id,
       offer_id: match.offer_id,
+      requester_id: match.requester_id,
+      responder_id: match.responder_id,
+      cancelled_by: user_id,
     });
 
     res.json({

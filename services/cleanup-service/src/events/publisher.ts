@@ -1,4 +1,4 @@
-import { createPublisher } from '@karmyq/shared';
+import { createPublisher, EventPayload } from '@karmyq/shared';
 
 // ADR-101: cleanup publishes through the shared router like every other service; it used to write
 // straight to the shared karmyq-events queue with no retry options.
@@ -11,7 +11,7 @@ export function initEventPublisher(): Promise<void> {
 }
 
 // node-cron schedules are registered at module load and can fire before startServer initializes.
-export async function publishEvent(type: string, payload: unknown) {
+export async function publishEvent<Name extends string>(type: Name, payload: EventPayload<Name>) {
   await initEventPublisher();
   return shared.publishEvent(type, payload);
 }

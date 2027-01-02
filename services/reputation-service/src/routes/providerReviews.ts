@@ -39,18 +39,11 @@ router.post('/', authMiddleware, async (req: AuthenticatedRequest, res: Response
     // Recalculate and cache provider trust score
     await recalculateProviderTrustScore(provider_id);
 
-    // Fetch reviewer name and publish notification event
     try {
-      const reviewerInfo = await query(
-        'SELECT name FROM auth.users WHERE id = $1',
-        [reviewerId]
-      );
       await publishEvent('provider_review_received', {
+        review_id: result.rows[0].id,
         provider_id,
         provider_user_id: providerCheck.rows[0].user_id,
-        reviewer_name: reviewerInfo.rows[0]?.name ?? 'Someone',
-        rating: stars,
-        review_excerpt: (review_text ?? '').substring(0, 80),
       });
     } catch (eventErr) {
       (req as any).logger?.error('Error publishing provider_review_received event', eventErr instanceof Error ? eventErr : new Error(String(eventErr)), { service: 'reputation-service' });

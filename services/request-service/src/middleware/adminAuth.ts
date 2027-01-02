@@ -7,8 +7,8 @@
  */
 
 import { Request, Response, NextFunction, Router } from 'express';
-import jwt from 'jsonwebtoken';
 import { isDemoReadOnlySession } from '@karmyq/shared/middleware/auth';
+import { sendTokenRefusal, verifyLiveToken } from '@karmyq/shared/middleware';
 import { isLiveAdminOfAnyCommunity, isLivePlatformAdmin } from '../db/liveRole';
 
 interface JWTPayload {
@@ -25,7 +25,7 @@ const DEMO_READONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Verify JWT token middleware
  * Attaches user info to request object
  */
-export function verifyToken(req: Request, res: Response, next: NextFunction) {
+export async function verifyToken(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers['authorization'];
 
   if (!authHeader) {
@@ -40,16 +40,7 @@ export function verifyToken(req: Request, res: Response, next: NextFunction) {
     : authHeader;
 
   try {
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      console.error('JWT_SECRET not configured');
-      return res.status(500).json({
-        success: false,
-        message: 'Server configuration error'
-      });
-    }
-
-    const decoded = jwt.verify(token, secret) as JWTPayload;
+    const decoded: JWTPayload = await verifyLiveToken(token);
 
     // Read-only demo sessions cannot mutate through this non-shared verifier either
     // (Sprint 116, ADR-084).
@@ -66,24 +57,7 @@ export function verifyToken(req: Request, res: Response, next: NextFunction) {
 
     next();
   } catch (error) {
-    if (error instanceof jwt.TokenExpiredError) {
-      return res.status(401).json({
-        success: false,
-        message: 'Token expired'
-      });
-    }
-
-    if (error instanceof jwt.JsonWebTokenError) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid token'
-      });
-    }
-
-    return res.status(401).json({
-      success: false,
-      message: 'Authentication failed'
-    });
+    return sendTokenRefusal(res, error, { requestId: (req as any).id });
   }
 }
 

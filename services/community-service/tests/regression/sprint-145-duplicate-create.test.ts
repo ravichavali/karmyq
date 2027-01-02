@@ -146,7 +146,7 @@ function install(over: InstallOptions = {}): Fake {
 
 const app = express();
 app.use(express.json());
-app.use((req: any, _res, next) => { req.user = { userId: CALLER, email: 'caller@test.invalid', communities: [] }; next(); });
+app.use((req: any, _res, next) => { req.user = { userId: CALLER, email: 'caller@test.invalid', communities: [], iat: 1000, exp: 5_000_000_000 }; next(); });
 app.use('/communities', communitiesRouter);
 const create = () => request(app).post('/communities').send({ name: 'admission co', location: ' HERE ', community_type: 'mutual_aid' });
 const memberWrites = (f: Fake) => f.txSql.filter((s) => MEMBER_WRITE.test(s));

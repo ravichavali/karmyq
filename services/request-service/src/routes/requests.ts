@@ -1953,25 +1953,16 @@ router.post('/', async (req: Request, res: Response) => {
         // service_type aliases request_type for the notification subscriber's provider routing (Sprint 37)
         service_type: validatedData.request_type,
         urgency: request.urgency,
-        title: request.title,
       });
     }
 
     // Publish preferred_provider_selected event if a provider was pre-selected
     if (preferred_provider_id && resolvedProviderUserId) {
-      let requesterName = 'A user';
-      try {
-        const nameResult = await query('SELECT name FROM auth.users WHERE id = $1', [requester_id]);
-        if (nameResult.rows.length > 0) requesterName = nameResult.rows[0].name;
-      } catch (_) { /* non-blocking */ }
-
       await publishEvent('preferred_provider_selected', {
         request_id: request.id,
         requester_id,
-        requester_name: requesterName,
         provider_id: preferred_provider_id,
         provider_user_id: resolvedProviderUserId,
-        request_title: validatedData.title,
         request_type: validatedData.request_type,
       });
     }

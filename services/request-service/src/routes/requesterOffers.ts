@@ -55,9 +55,8 @@ router.put('/offers/:id/accept', authMiddleware, async (req: AuthenticatedReques
     // Best-effort notification event — Redis outage must not fail the accept
     try {
       await publishEvent('offer_accepted', {
-        offerId: offer.id,
-        providerUserId: offer.provider_user_id,
-        requesterName: req.user!.email,
+        offer_id: offer.id,
+        request_id: offer.request_id,
       });
     } catch (eventErr) {
       (req as any).logger?.error('[requesterOffers] Failed to publish offer_accepted event', eventErr instanceof Error ? eventErr : new Error(String(eventErr)), { service: 'request-service' });
@@ -95,8 +94,8 @@ router.put('/offers/:id/decline', authMiddleware, async (req: AuthenticatedReque
     // Best-effort notification event
     try {
       await publishEvent('offer_declined', {
-        offerId: offer.id,
-        providerUserId: offer.provider_user_id,
+        offer_id: offer.id,
+        request_id: offer.request_id,
       });
     } catch (eventErr) {
       (req as any).logger?.error('[requesterOffers] Failed to publish offer_declined event', eventErr instanceof Error ? eventErr : new Error(String(eventErr)), { service: 'request-service' });

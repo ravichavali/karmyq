@@ -4,12 +4,11 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import jwt from 'jsonwebtoken';
 import pool from './database/db';
 import messageRoutes from './routes/messages';
 import { initializeMessageSocket } from './socket/messageHandler';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
-import { authMiddleware, globalRateLimiter, rateLimiters, isDemoReadOnlySession, AuthenticatedRequest, normalizeRequestBody } from '@karmyq/shared/middleware';
+import { authMiddleware, installLiveAccountCheck, verifyLiveToken, tokenRefusal, globalRateLimiter, rateLimiters, isDemoReadOnlySession, AuthenticatedRequest, normalizeRequestBody } from '@karmyq/shared/middleware';
 import { requestIdMiddleware, sendSuccess, sendInternalError, sendForbidden } from '@karmyq/shared/utils/response';
 
 dotenv.config({ quiet: true });
@@ -44,7 +43,7 @@ const io = new Server(httpServer, {
 });
 
 // Socket.IO authentication middleware - verify JWT before connection
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token = socket.handshake.auth.token || socket.handshake.query.token;
 
   if (!token) {
@@ -53,7 +52,7 @@ io.use((socket, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token as string, JWT_SECRET) as { userId: string; email: string; sessionMode?: string };
+    const decoded = await verifyLiveToken(token as string);
     // Read-only demo sessions must never open a realtime socket — send_message writes
     // (Sprint 116, ADR-084). Reject before attaching any user data.
     if (isDemoReadOnlySession(decoded)) {
@@ -63,11 +62,16 @@ io.use((socket, next) => {
     // Attach verified user data to socket
     socket.data.userId = decoded.userId;
     socket.data.email = decoded.email;
+    socket.data.session = { userId: decoded.userId, iat: decoded.iat };
     logger.info('Socket authenticated', { socketId: socket.id, userId: decoded.userId });
     next();
   } catch (error) {
-    logger.warn('Socket connection rejected - invalid token', { socketId: socket.id });
-    return next(new Error('Invalid token'));
+    if (tokenRefusal(error as Error)) {
+      logger.warn('Socket connection rejected - invalid token', { socketId: socket.id });
+      return next(new Error('Invalid token'));
+    }
+    logger.error('Socket authentication failed', error instanceof Error ? error : new Error(String(error)));
+    return next(new Error('Authentication failed'));
   }
 });
 
@@ -120,8 +124,7 @@ app.use(
 app.use((err: any, req: any, res: express.Response, next: express.NextFunction) => {
   req.logger?.error('Unhandled error', err instanceof Error ? err : new Error(String(err)), {
     method: req.method,
-    path: req.path,
-    body: req.body
+    path: req.path
   });
   sendInternalError(
     res,
@@ -139,6 +142,8 @@ async function initialize() {
   try {
     const dbTimer = logger.timer('database_connection');
     await pool.query('SELECT NOW()');
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     dbTimer();
     logger.info('Database connected successfully');
 

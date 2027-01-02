@@ -42,7 +42,7 @@ function makeApp() {
   const app = express();
   app.use(express.json());
   app.use((req: any, _res, next) => {
-    req.user = { userId: CREATOR_ID, email: 'creator@example.com', communities: [] };
+    req.user = { userId: CREATOR_ID, email: 'creator@example.com', communities: [], iat: 1000, exp: 5_000_000_000 };
     next();
   });
   app.use('/communities', communitiesRouter);

@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { query, withTransaction, TxQuery } from '../database/db';
 import { publishEvent } from '../events/publisher';
+import { withCurrentCommunities } from '../services/membershipToken';
+import type { AuthenticatedRequest } from '@karmyq/shared/middleware/auth';
 import { canSeeNonActiveMembers, shapeMemberRows } from '../utils/memberVisibility';
 import { getLiveRole, LiveRole } from '../utils/liveRole';
 import { canSelfDepart, classifyExistingMembership, departureStatus } from '../utils/memberLifecycle';
@@ -91,27 +92,13 @@ router.get('/:communityId/members', async (req: Request, res: Response) => {
   }
 });
 
-async function issueMembershipToken(req: Request, userId: string, communityId: string): Promise<string | undefined> {
+/** A membership change has committed by now, so a token that can't be made is left out and the page refreshes its own. */
+async function membershipToken(req: Request, communityId: string): Promise<string | undefined> {
+  const caller = (req as AuthenticatedRequest).user!;
   try {
-    const communitiesResult = await query(
-      `SELECT c.id, c.name, m.role
-       FROM communities.communities c
-       JOIN communities.members m ON m.community_id = c.id
-       WHERE m.user_id = $1 AND m.status = 'active'
-       ORDER BY c.name`,
-      [userId]
-    );
-    return jwt.sign(
-      {
-        userId,
-        email: (req as any).user.email,
-        communities: communitiesResult.rows.map((row: any) => ({ id: row.id, role: row.role, name: row.name })),
-      },
-      process.env.JWT_SECRET!,
-      { expiresIn: '7d' }
-    );
+    return (await withCurrentCommunities(caller)).token;
   } catch {
-    (req as any).logger?.warn('Failed to generate membership refresh token', { userId, communityId });
+    (req as any).logger?.warn('Failed to generate membership refresh token', { userId: caller.userId, communityId });
     return undefined;
   }
 }
@@ -184,10 +171,10 @@ router.post('/:communityId/join', async (req: any, res: Response) => {
     if (memberStatus === 'active') {
       await publishEvent('user_joined_community', { community_id: communityId, user_id, role: 'member' });
     } else {
-      await publishEvent('join_request_created', { community_id: communityId, user_id, message });
+      await publishEvent('join_request_created', { community_id: communityId, user_id });
     }
     const newToken = memberStatus === 'active'
-      ? await issueMembershipToken(req, user_id, communityId)
+      ? await membershipToken(req, communityId)
       : undefined;
     res.status(200).json({
       success: true,
@@ -366,7 +353,7 @@ router.delete('/:communityId/members/:userId', async (req: Request, res: Respons
     }
 
     const newToken = isSelfRemove && outcome.wasActive
-      ? await issueMembershipToken(req, caller, communityId)
+      ? await membershipToken(req, communityId)
       : undefined;
     await publishEvent('user_left_community', {
       community_id: communityId,

@@ -1,4 +1,5 @@
 import Queue from 'bull';
+import { EventPayload, KEEP_FAILED, queuedPayload } from '@karmyq/shared';
 
 const TARGETS = ['reputation', 'notification', 'social-graph'] as const;
 const options: Queue.QueueOptions = {
@@ -8,7 +9,7 @@ const options: Queue.QueueOptions = {
     // Keep successful identities beyond the entire retry window; count eviction could
     // otherwise let a busy queue duplicate a successful target on a partial-fanout retry.
     removeOnComplete: { age: 86400 },
-    removeOnFail: false,
+    removeOnFail: KEEP_FAILED,
   },
 };
 let dispatch: Queue.Queue | undefined;
@@ -30,9 +31,9 @@ function completionId(payload: any): string {
   return `completion-${payload.match_id}`;
 }
 
-export async function publishCompletionEvent(payload: any): Promise<void> {
+export async function publishCompletionEvent(payload: EventPayload<'match_completed'>): Promise<void> {
   if (!dispatch) throw new Error('Completion delivery not initialized');
   await dispatch.add('match_completed', {
-    eventType: 'match_completed', payload, timestamp: new Date().toISOString(), source: 'request-service',
+    eventType: 'match_completed', payload: queuedPayload('match_completed', payload), timestamp: new Date().toISOString(), source: 'request-service',
   }, { jobId: completionId(payload) });
 }

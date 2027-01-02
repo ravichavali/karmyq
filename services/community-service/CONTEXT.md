@@ -5,6 +5,10 @@
 
 ## Recent Changes
 
+- **2027-01-02 (Sprint 164 PR A, ADR-115):** the token that a join, a leave or a new community returns is the caller's own token
+  with their communities as they are now (`withCurrentCommunities`, `src/services/membershipToken.ts`). It copies the issue and
+  expiry times, so it no longer lasts seven days of its own. `join_request_created`, the vote events and the others that are queued
+  carry ids only.
 - **2026-12-31 (Sprint 163 PR A; #379, v11.133.9):** the community row alone decides who joins and how many
   fit (`access_type`, `max_members`; ADR-030, ADR-106). `community_configs.join_approval_required` and `member_cap` are
   copies of it that every writer derives (`src/services/communityConfig.ts` `admissionMirrors`), and no admission or

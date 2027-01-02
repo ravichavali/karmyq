@@ -126,7 +126,7 @@ describe('handleEndorsementChanged payload validation', () => {
     (logger.error as jest.Mock).mockClear();
     await expect(handleEndorsementChanged(payload as any)).resolves.toBeUndefined();
     expect((pool as any).connect).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(expect.stringMatching(/endorsement/i), undefined, expect.anything());
+    expect(logger.error).toHaveBeenCalledWith(expect.stringMatching(/endorsement/i)); // and never what it held (Sprint 164)
   });
 });
 

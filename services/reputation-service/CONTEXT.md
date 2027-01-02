@@ -5,6 +5,8 @@
 
 ## Recent Changes
 
+- **2027-01-02 (Sprint 164 PR A, ADR-115):** tokens are checked against their live account. `provider_review_received` carries ids
+  only. Errors and consumed jobs log ids, never a body or a payload.
 - **2026-12-31 (Sprint 163, BUG-154):** a community evolution nudge can no longer write over a save that crossed it.
   `applyCommunityEvolution` rereads the settings with `lockCommunityEvolvingParams` (`FOR UPDATE`), checks the opt-out and the
   30-day cooldown again, then writes the values and their log rows, in one transaction. `trust_path_max_hops` no longer
