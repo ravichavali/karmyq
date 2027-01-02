@@ -65,3 +65,13 @@ it('a demo session changes nothing, and a visitor cannot ask about an address', 
   expect((await request(app).put('/auth/email').set(demo).send({ email: 'a@b.local', password: 'x' })).status).toBe(403);
   expect((await request(app).get('/auth/email')).status).toBe(401);
 });
+
+it('refuses what is no address, and a very long one at once', async () => {
+  const someone = { Authorization: `Bearer ${jwt.sign({ userId: '22222222-2222-4222-8222-222222222222', email: 'me@people.local', communities: [] }, process.env.JWT_SECRET!)}` };
+  const change = async (email: string) => (await request(app).put('/auth/email').set(someone).send({ email, password: 'x' })).status;
+  expect([await change('a@b'), await change('a@b..local')]).toEqual([400, 400]);
+  expect(await change('a@mail.people.local')).toBe(403); // an address, so the password is what it looks at next
+  const from = performance.now();
+  expect(await change(`!@!.${'!.'.repeat(45_000)}`)).toBe(400);
+  expect(performance.now() - from).toBeLessThan(500);
+});

@@ -23,7 +23,8 @@ const linkLimit = createRateLimiter(RateLimitPresets.auth);
 const changeLimit = createRateLimiter(RateLimitPresets.strict);
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
-const ADDRESS = /^[^\s@<>,;:"]+@[^\s@<>,;:"]+\.[^\s@<>,;:"]+$/;
+// Each part of the domain stops at a dot, so there is one way to read an address and a long one can't keep us busy.
+const ADDRESS = /^[^\s@<>,;:"]+@[^\s@<>,;:".]+(?:\.[^\s@<>,;:".]+)+$/;
 
 type Handler = (req: any, res: Response, meta: { requestId?: string }) => Promise<unknown>;
 const answer = (what: string, handler: Handler) => async (req: any, res: Response, _next: NextFunction) => {
@@ -126,7 +127,7 @@ router.put('/email', authMiddleware, changeLimit, answer('Correcting the address
   const address = text(req.body.email).trim();
   const password = text(req.body.password);
   const { userId } = req.user!;
-  if (!ADDRESS.test(address) || address.length > 255) {
+  if (address.length > 255 || !ADDRESS.test(address)) {
     return sendValidationError(res, 'Enter a full email address', undefined, meta);
   }
 
