@@ -1,10 +1,24 @@
 # Frontend CONTEXT.md
 
-**Last updated**: 2026-10-12 (Sprint 133 PR A — skill visibility)
+**Last updated**: 2027-01-02 (Sprint 164 PR A: account email)
 
 ## Overview
 
 Next.js 16 web application (Pages Router) consuming all Karmyq backend services.
+
+---
+
+## Sprint 164 PR A: account email (2027-01-02, ADR-115)
+
+- **Pages.** `/forgot-password`, `/reset-password`, `/confirm-email`, `/email-off` and `/settings/account` (**Account** in the menu). The
+  first four work signed out and share `AuthCard` (`src/components/AuthCard.tsx`).
+- **Links.** The secret of an email's link is in the part after `#`. `useLinkSecret` reads it once and takes it out of the address bar.
+  Opening a link changes nothing: `LinkAction` shows a button, and the press sends a POST.
+- **Does email work?** `src/lib/emailStatus.ts` asks `GET /auth/capabilities`. When it doesn't, the pages say so and offer nothing.
+- `ConfirmEmailLine` reminds an unconfirmed member under the header until they confirm or hide it.
+- **Refreshing takes turns between tabs.** A refresh token works once, so `refreshAuthSession` (`src/lib/api.ts`) runs under a Web Lock
+  (`inTurn`, `src/lib/session.ts`): the second tab finds the new token and sends nothing.
+- Tests: `tests/regression/sprint-164-email-pages.test.tsx`, and the lock case in `tests/regression/sprint-148-auth-refresh.test.ts`.
 
 ---
 

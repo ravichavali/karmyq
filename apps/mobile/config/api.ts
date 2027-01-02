@@ -35,6 +35,9 @@ export const API_CONFIG = {
   NOTIFICATION_URL: `http://${API_HOST}:3005`,
   MESSAGING_URL: `http://${API_HOST}:3006`,
 
+  // The website, for the pages that the app opens in the phone's browser
+  WEB_URL: `http://${API_HOST}:3000`,
+
   // Base host for constructing custom URLs
   BASE_HOST: API_HOST,
 };

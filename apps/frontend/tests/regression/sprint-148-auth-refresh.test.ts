@@ -206,3 +206,26 @@ it('starts a post-admission rotation after an older shared refresh finishes', as
   reply(calls[1], 200, { token: jwt(A.id, communities), refreshToken: 'rotated-after-admission' })
   expect((await afterAdmission).communities).toEqual(communities)
 })
+
+// Sprint 164: the server lets a refresh token be used once, so two tabs that wake up together must not both send it.
+it('takes turns with the other tabs, and uses the token that the tab before it stored', async () => {
+  let letGo: () => void = () => undefined
+  const request = jest.fn((_name: string, work: () => Promise<unknown>) => new Promise<void>((resolve) => { letGo = resolve }).then(work))
+  Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true })
+  try {
+    const pending = refresh()
+    expect(request).toHaveBeenCalledWith('karmyq_refresh', expect.any(Function))
+    await Promise.resolve()
+    expect(calls).toHaveLength(0)
+    localStorage.setItem('refreshToken', 'from-the-other-tab')
+    localStorage.setItem('token', jwt(A.id))
+    letGo()
+    await waitFor(() => expect(calls).toHaveLength(1))
+    expect(JSON.parse(String(calls[0].config.data))).toEqual({ refreshToken: 'from-the-other-tab' })
+    reply(calls[0], 200, { success: true, data: { token: jwt(A.id), refreshToken: 'r3' } })
+    await pending
+    expect(localStorage.getItem('refreshToken')).toBe('r3')
+  } finally {
+    delete (navigator as any).locks
+  }
+})

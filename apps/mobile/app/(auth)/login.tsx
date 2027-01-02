@@ -9,10 +9,12 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Linking,
 } from "react-native";
 import { router } from "expo-router";
 import { AuthActionReplaced, useAuthStore } from "@/store/auth";
 import { Ionicons } from "@expo/vector-icons";
+import { API_CONFIG } from "@/config/api";
 import { RELEASE_GATES } from "@/features/emergency-radio/gates";
 
 export default function LoginScreen() {
@@ -109,6 +111,20 @@ export default function LoginScreen() {
             ) : (
               <Text style={styles.buttonText}>Sign In</Text>
             )}
+          </TouchableOpacity>
+
+          {/* Getting back in lives on the website: the link in the email opens there too. */}
+          <TouchableOpacity
+            style={styles.footer}
+            onPress={() =>
+              Linking.openURL(`${API_CONFIG.WEB_URL}/forgot-password`).catch(
+                () =>
+                  Alert.alert("Error", "Your phone could not open the website"),
+              )
+            }
+            accessibilityRole="link"
+          >
+            <Text style={styles.footerLink}>Forgot your password?</Text>
           </TouchableOpacity>
 
           <View style={styles.footer}>
