@@ -24,7 +24,7 @@ Handles user authentication, registration, and JWT token management for the Karm
 
   - **Tables.** `auth.account_tokens` holds the hash of each link, what it is for, and the address it was sent to.
     notification-service makes the token when it sends; this service only uses it up. `auth.users` gains `email_confirmed_at` and
-    `sessions_valid_from`. This service queues account emails by id, through `notifications.queue_email()`, and sends nothing itself.
+    `sessions_valid_from`. This service queues account emails by id, through `notifications.queue_email()` and `queue_resets()`, whose answer is what it tells the person, and sends nothing itself.
   - **Sessions, `src/utils/session.ts`.** `issueSession` is the only place that starts a new issue time. Its callers hold the
     account row, so a sign-in can't cross a reset. `src/utils/refreshToken.ts` uses a refresh token once, in one statement; one
     that comes back more than ten seconds later ends every session of the account (`signOutEverywhere`, ADR-052 amendment).

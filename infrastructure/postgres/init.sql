@@ -564,6 +564,22 @@ END
 $$;
 
 --
+-- Name: queue_resets(uuid[]); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.queue_resets(accounts uuid[]) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = ANY(accounts) ORDER BY id FOR KEY SHARE;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail('reset_password') THEN RETURN FALSE; END IF;
+  PERFORM notifications.queue_email(account, 'reset_password') FROM unnest(accounts) AS account;
+  RETURN TRUE;
+END
+$$;
+
+--
 -- Name: set_notification_expires_at(); Type: FUNCTION; Schema: notifications; Owner: -
 --
 

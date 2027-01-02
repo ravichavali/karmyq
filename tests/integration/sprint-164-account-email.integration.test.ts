@@ -561,9 +561,12 @@ describe('sending', () => {
 
     // Everyone asks for the last place at the same moment: one gets it, and the next is told that there is none.
     const locked = await Promise.all(Array.from({ length: 4 }, () => person()));
-    expect((await Promise.all(locked.map((id) => queue('reset_password', id)))).filter(Boolean)).toHaveLength(1);
+    const answers = await Promise.all(locked.map((id) => askReset(addressOf(id))));
+    expect(answers.map(({ status }) => status).sort()).toEqual([202, 503, 503, 503]);
+    const promised = locked[answers.findIndex(({ status }) => status === 202)];
+    expect(await outbox(promised)).toHaveLength(1);
     expect(await capabilities()).toEqual({ reset_password: false, confirm_email: false });
-    await askReset(addressOf(locked[0])).expect(503);
+    for (const address of [addressOf(locked[0]), 'nobody@people.local']) await askReset(address).expect(503); // the same for every address
 
     await sendDue(lease);
     expect(mail.received).toHaveLength(5); // what was promised was sent

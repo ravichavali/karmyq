@@ -38,17 +38,15 @@ export async function queueAccountEmail(q: TxQuery, kind: AccountEmailKind, user
 }
 
 /**
- * One message for each account that has this address in any case, sent to the spelling that the account holds. Nobody is
- * told when one had its three within the hour, because that would tell a stranger something. Every account is held before
- * the first is queued.
+ * One message for each account that has this address in any case, sent to the spelling that the account holds. Answers
+ * whether resets can be sent, decided together with the queueing, and the same for an address that has no account. Nobody
+ * is told when one had its three within the hour, because that would tell a stranger something.
  */
-export async function queueReset(typed: string): Promise<void> {
+export async function queueReset(typed: string): Promise<boolean> {
   const address = typed.trim();
-  await db(
-    `SELECT notifications.queue_email(found.id, 'reset_password')
-     FROM unnest((SELECT array_agg(held.id) FROM (
-       SELECT id FROM auth.users WHERE ${COMPARED} = lower($1) AND NOT $2::boolean ORDER BY id FOR KEY SHARE
-     ) AS held)) AS found(id)`,
+  return (await db(
+    `SELECT notifications.queue_resets(ARRAY(
+       SELECT id FROM auth.users WHERE ${COMPARED} = lower($1) AND NOT $2::boolean)) AS queued`,
     [address, neverWriteTo(address)]
-  );
+  )).rows[0].queued;
 }

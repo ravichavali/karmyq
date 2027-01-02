@@ -8,10 +8,12 @@ import request from 'supertest';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const ready = { value: true };
+const room = { value: true };
 const mockQuery = jest.fn();
 const mockAnswer = async (sql: string, params: any[] = []) => {
   mockQuery(sql, params);
   if (/can_mail\(\$1\) AS ready/.test(sql)) return { rows: [{ ready: mockReady() }] };
+  if (/queue_resets/.test(sql)) return { rows: [{ queued: room.value }] };
   if (/queue_email/.test(sql)) return { rows: [{ queued: true }] };
   if (/SELECT email, email_confirmed_at IS NOT NULL/.test(sql)) return { rows: [{ email: 'me@people.local', confirmed: false, password_hash: 'x' }] };
   if (/sessions_valid_from/.test(sql)) return { rows: [{ valid_from: null }] };
@@ -50,10 +52,17 @@ it('looks at no address while email does not work', async () => {
   expect(mockQuery.mock.calls.every(([, params]) => !JSON.stringify(params ?? []).includes('me@people.local'))).toBe(true);
 });
 
+it('promises no link when the last place was taken after it had looked', async () => {
+  room.value = false;
+  const res = await request(app).post('/auth/password-reset/request').send({ email: 'me@people.local' });
+  room.value = true;
+  expect([res.status, res.body.error]).toEqual([503, 'EMAIL_UNAVAILABLE']);
+});
+
 it('eleven page loads, ten links and five resends leave every sign-in request of this network untouched', async () => {
   expect(limited(await times(11, () => request(app).get('/auth/capabilities')))).toBe(0);
   expect(limited(await times(11, () => request(app).get('/auth/email').set(member())))).toBe(0);
-  expect(limited(await times(12, () => request(app).post('/auth/email/confirm').send({ token: 'x' })))).toBe(3); // their own ten, one of them spent above
+  expect(limited(await times(12, () => request(app).post('/auth/email/confirm').send({ token: 'x' })))).toBe(4); // their own ten, two of them spent above
   expect(limited(await times(7, () => request(app).post('/auth/email/resend').set(member())))).toBe(2);
 
   expect(limited(await times(10, () => request(app).post('/auth/refresh').send({ refreshToken: 'x' })))).toBe(0);

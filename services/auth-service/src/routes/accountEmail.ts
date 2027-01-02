@@ -53,8 +53,8 @@ router.get('/capabilities', readLimit, answer('Reading capabilities', async (_re
 router.post('/password-reset/request', linkLimit, answer('Password reset request', async (req, res, meta) => {
   const address = text(req.body.email).trim();
   if (!address) return sendValidationError(res, 'Email is required', undefined, meta);
-  if (!(await canMail('reset_password'))) return unavailable(res, meta);
-  await queueReset(address);
+  // Asked first, so that no address is looked at while email doesn't work. The queue's own answer is the one that counts.
+  if (!(await canMail('reset_password')) || !(await queueReset(address))) return unavailable(res, meta);
   return sendSuccess(res, { message: 'If that address has an account, a link is on its way.' }, 202, meta);
 }));
 

@@ -36,9 +36,11 @@ it('says whether a link was queued', async () => {
 });
 
 it('a reset asks the database the same for every address, also for one that is never written to', async () => {
-  mockQuery.mockResolvedValue({ rows: [] });
+  mockQuery.mockResolvedValue({ rows: [{ queued: true }] });
   for (const address of ['ada@people.local', 'maria.reyes@test.karmyq.com']) await queueReset(address);
   const [[first, member], [second, demo]] = mockQuery.mock.calls;
+  mockQuery.mockResolvedValue({ rows: [{ queued: false }] });
+  expect(await queueReset('ada@people.local')).toBe(false);
   expect(first).toBe(second);
   expect([member, demo]).toEqual([['ada@people.local', false], ['maria.reyes@test.karmyq.com', true]]);
 });

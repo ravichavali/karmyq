@@ -73,7 +73,7 @@ it('what decides whether a message may leave is held until it has left', () => {
 
 it('an email is queued by the one database function that knows the limits', () => {
   expect(sourceFiles().filter((file) => /INSERT INTO notifications\.email_outbox/i.test(read(file)))).toEqual([]);
-  expect(sourceFiles().filter((file) => /notifications\.queue_email\(/.test(read(file)))).toEqual([
+  expect(sourceFiles().filter((file) => /notifications\.queue_(?:email|resets)\(/.test(read(file)))).toEqual([
     'services/auth-service/src/db/accountEmail.ts', 'services/notification-service/src/email/outbox.ts',
   ]);
 });

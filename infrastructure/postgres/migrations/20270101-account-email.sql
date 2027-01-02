@@ -114,6 +114,20 @@ BEGIN
 END
 $queue_email$;
 
+-- Queue a reset for each account of an address, and answer whether resets can be sent: decided in the same turn as the
+-- queueing, so a yes is never given for a place that someone else has just taken. The answer is about email and never
+-- about the accounts: for none, and for one that had its three within the hour, it is the same as for any other.
+CREATE OR REPLACE FUNCTION notifications.queue_resets(accounts UUID[]) RETURNS BOOLEAN
+LANGUAGE plpgsql VOLATILE AS $queue_resets$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = ANY(accounts) ORDER BY id FOR KEY SHARE;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail('reset_password') THEN RETURN FALSE; END IF;
+  PERFORM notifications.queue_email(account, 'reset_password') FROM unnest(accounts) AS account;
+  RETURN TRUE;
+END
+$queue_resets$;
+
 ALTER TABLE notifications.global_preferences
   ADD COLUMN IF NOT EXISTS email_off_key UUID NOT NULL DEFAULT gen_random_uuid();
 CREATE UNIQUE INDEX IF NOT EXISTS global_preferences_email_off_key
