@@ -212,13 +212,13 @@ describe('dotenv config() is quiet (Sprint 131 D1)', () => {
     // resolved, which a file-list check does not. Pins EVERY site, not just services/ — a call
     // under tests/ that stopped resolving would otherwise vanish unnoticed.
     expect(calls.map((c) => `${c.file}:${c.line}`).sort()).toEqual([
-      'services/auth-service/src/index.ts:19',
-      'services/cleanup-service/src/index.ts:26',
-      'services/community-service/src/index.ts:37',
-      'services/messaging-service/src/index.ts:15',
-      'services/notification-service/src/index.ts:21',
-      'services/reputation-service/src/index.ts:26',
-      'services/request-service/src/index.ts:36',
+      'services/auth-service/src/index.ts:20',
+      'services/cleanup-service/src/index.ts:25',
+      'services/community-service/src/index.ts:38',
+      'services/messaging-service/src/index.ts:14',
+      'services/notification-service/src/index.ts:24',
+      'services/reputation-service/src/index.ts:27',
+      'services/request-service/src/index.ts:37',
       'services/simulation-service/src/index.ts:16',
       'tests/e2e/playwright.config.ts:4',
       'tests/e2e/tests/fixtures/auth.ts:4',

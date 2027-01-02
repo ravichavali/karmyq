@@ -290,8 +290,9 @@ describe('Sprint 133 PR Q: event routing gate (ADR-101)', () => {
     it('does not exempt unrelated dynamic handlers in the shared consumer adapter', () => {
       const path = 'packages/shared/events/consumer.ts';
       const planted = live.map(f => f.path === path ? { ...f, text: `${f.text}const other = new Queue(consumerQueueName('notification'), redisUrl);\nother.process(unvalidatedName, handler);` } : f);
+      const lines = live.find(f => f.path === path)!.text.split('\n').length; // the file ends with a newline
       expect(violations(planted, registry).join('\n'))
-        .toContain('UNCLASSIFIED_QUEUE_SITE process in packages/shared/events/consumer.ts:31');
+        .toContain(`UNCLASSIFIED_QUEUE_SITE process in ${path}:${lines + 1}`);
     });
     it('validates queue identity and every dynamic operation independently', () => {
       const cases = [
