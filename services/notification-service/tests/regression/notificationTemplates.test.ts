@@ -80,8 +80,9 @@ describe('Notification Templates - Template Rendering', () => {
 
   describe('match_accepted Template', () => {
     const mockData = {
-      requester_name: 'Bob',
+      actor_name: 'Bob',
       request_title: 'Need a ride to the airport',
+      recipient_helps: true,
     };
 
     it('should generate body with requester name and title', () => {
@@ -93,6 +94,13 @@ describe('Notification Templates - Template Rendering', () => {
 
       // Assert
       expect(body).toBe('Bob accepted your offer to help with "Need a ride to the airport"');
+    });
+
+    // Sprint 164: for a match that an admin proposed it is the helper who accepts, and the person who asked hears.
+    it('tells the person who asked that someone will help', () => {
+      const notice = generateNotification('match_accepted', { ...mockData, recipient_helps: false });
+      expect(notice.title).toBe('Someone will help you');
+      expect(notice.body).toBe('Bob agreed to help with "Need a ride to the airport"');
     });
 
     it('should have high priority', () => {
@@ -259,14 +267,14 @@ describe('Notification Templates - Template Rendering', () => {
       expect(body).toBe('Diana invited you to join "Tech Helpers"');
     });
 
-    it('should enable all channels (in_app, push, email)', () => {
+    // Sprint 164: email is a separate list of kinds (src/email/messages.ts), and an invitation isn't one of them.
+    it('should enable in_app and push', () => {
       // Arrange
       const template = notificationTemplates.community_invite;
 
       // Assert
       expect(template.channels.in_app).toBe(true);
       expect(template.channels.push).toBe(true);
-      expect(template.channels.email).toBe(true);
     });
 
     it('should link to invite page with community ID', () => {
@@ -621,13 +629,8 @@ describe('Priority Classification', () => {
 });
 
 describe('Channel Configuration Validation', () => {
-  it('should enable email only for important cross-platform notifications', () => {
-    // Assert: Only community_invite enables email
-    const emailEnabledTypes = Object.values(notificationTemplates)
-      .filter(t => t.channels.email)
-      .map(t => t.type);
-
-    expect(emailEnabledTypes).toEqual(['community_invite']);
+  it('decides nothing about email, which has its own list of kinds (Sprint 164)', () => {
+    expect(Object.values(notificationTemplates).filter((template) => template.channels.email)).toEqual([]);
   });
 
   it('should enable push for high-priority notifications', () => {

@@ -1,9 +1,10 @@
 import Queue from 'bull';
-import { startConsumerQueue, EventHandler } from '@karmyq/shared';
+import { forgetOldJobs, startConsumerQueue, EventHandler, type Query } from '@karmyq/shared';
 import { createNotification } from '../services/notificationService';
 import type { NotificationType } from '../templates/notificationTemplates';
 import { query } from '../database/db';
-import { sendPushToUsers } from '../lib/expoPush';
+import { sendPush } from '../lib/expoPush';
+import { queueActivityEmail } from '../email/outbox';
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 
@@ -17,13 +18,36 @@ directedQueue.on('error', error => console.error('Directed notification queue er
 // validates them against the routing table, to this service's own queue (no other service's workers
 // attach to it).
 const handlers: Record<string, EventHandler> = {};
-const register = (name: string, handler: EventHandler) => { handlers[name] = handler; };
+const register = (name: string, handler: EventHandler) => { handlers[name] = logged(name, handler); };
+
+/**
+ * A job carries ids only (Sprint 164, packages/shared/events/payloads.ts): every handler looks names, titles and words up
+ * when it runs, so a job that waited says what is true now. Log lines carry the event's name and the job's id.
+ */
+function logged(name: string, handler: EventHandler): EventHandler {
+  return async (job) => {
+    console.log(`Processing ${name}, job ${job.id}`);
+    try {
+      await handler(job);
+    } catch (error) {
+      console.error(`❌ ${name}, job ${job.id} failed:`, error);
+      throw error;
+    }
+  };
+}
 
 /** Try every one, so a failure for one person costs nobody else, then throw the first failure so the queue tries again. */
 async function tryEach<T>(items: T[], attempt: (item: T) => Promise<unknown>): Promise<void> {
   const failures: unknown[] = [];
   for (const item of items) await attempt(item).catch((error) => failures.push(error));
   if (failures.length) throw failures[0];
+}
+
+const one = async (sql: string, params: unknown[]) => (await query(sql, params as any[])).rows[0];
+
+/** A push is sent at most once: a failure is logged and the job is not run again for it. */
+async function tryPush(push: Parameters<typeof sendPush>[0]): Promise<void> {
+  await sendPush(push).catch((error) => console.error('A push could not be sent:', error));
 }
 
 /** One notice for each active member of a community. On a second run, `createNotification` leaves out who has it. */
@@ -33,128 +57,123 @@ async function notifyMembers(communityId: string, type: NotificationType, data: 
     [communityId]
   );
   await tryEach(members.rows, (member) => (
-    createNotification({ user_id: member.user_id, type, data: { ...data, community_id: communityId } })
+    createNotification({ user_id: member.user_id, type, actor_id: null, data: { ...data, community_id: communityId } })
   ));
   console.log(`✅ ${type} notifications sent to ${members.rows.length} members`);
 }
 
 async function notifySplitVoters(type: 'split_vote_started' | 'split_vote_closed', payload: any): Promise<void> {
-  const { community_id, proposal_id, group_a_name, group_b_name, voting_ends_at } = payload;
-  const community = await query(`SELECT name FROM communities.communities WHERE id = $1`, [community_id]);
-  if (!community.rows.length) return;
+  const { community_id, proposal_id, voting_ends_at } = payload;
+  const vote = await one(
+    `SELECT c.name, p.group_a_name, p.group_b_name
+     FROM communities.split_proposals p JOIN communities.communities c ON c.id = p.community_id WHERE p.id = $1`,
+    [proposal_id]
+  );
+  if (!vote) return;
   await notifyMembers(community_id, type, {
-    proposal_id, community_name: community.rows[0].name, group_a_name, group_b_name, voting_ends_at,
+    proposal_id, community_name: vote.name, group_a_name: vote.group_a_name, group_b_name: vote.group_b_name, voting_ends_at,
   });
 }
 
 /** Both communities vote, and each member's link opens their own community. */
 async function notifyFusionVoters(type: 'fusion_vote_started' | 'fusion_vote_closed', payload: any): Promise<void> {
-  const { proposal_id, community_a_id, community_b_id, merged_community_name, voting_ends_at } = payload;
+  const { proposal_id, community_a_id, community_b_id, voting_ends_at } = payload;
+  const vote = await one('SELECT merged_community_name FROM communities.fusion_proposals WHERE id = $1', [proposal_id]);
+  if (!vote) return;
   await tryEach([community_a_id, community_b_id], (communityId) => (
-    notifyMembers(communityId, type, { proposal_id, merged_community_name, voting_ends_at })
+    notifyMembers(communityId, type, { proposal_id, merged_community_name: vote.merged_community_name, voting_ends_at })
   ));
 }
 
+/** A provider's offer with the two people, as it is now. Jobs queued before Sprint 164 spell the id differently. */
+const providerOffer = (payload: any) => one(
+  `SELECT o.id, o.price, o.status, o.provider_user_id, r.requester_id
+   FROM provider.offers o JOIN requests.help_requests r ON r.id = o.request_id WHERE o.id = $1`,
+  [payload?.offer_id ?? payload?.offerId]
+);
+const offerStill = (id: string, status: string) => async (q: Query) =>
+  (await q('SELECT 1 FROM provider.offers WHERE id = $1 AND status = $2', [id, status])).rows.length > 0;
+
+/** The dibs with the two people and their names, as they are now. */
+const dibsRow = (id: string) => one(
+  `SELECT d.requester_id, d.provider_user_id, d.expires_at, asker.name AS requester_name, provider.name AS provider_name
+   FROM requests.dibs d
+   JOIN auth.users asker ON asker.id = d.requester_id
+   JOIN auth.users provider ON provider.id = d.provider_user_id
+   WHERE d.id = $1`,
+  [id]
+);
+
 export async function initEventSubscriber() {
   try {
-    // Process match_created events
+    // Someone offered to help: tell the person who asked.
     register('match_created', async (job) => {
-      console.log('Processing match_created event:', job.data);
+      const { match_id, request_id, requester_id, responder_id } = job.data.payload;
+      const found = await one(
+        `SELECT r.title, helper.name AS responder_name
+         FROM requests.help_requests r JOIN auth.users helper ON helper.id = $2 WHERE r.id = $1`,
+        [request_id, responder_id]
+      );
+      if (!found) return;
+      await createNotification({
+        user_id: requester_id,
+        type: 'match_created',
+        actor_id: responder_id,
+        data: { match_id, request_id, request_title: found.title, responder_name: found.responder_name },
+        email: { kind: 'offer_received', subject_id: match_id },
+      });
+    });
 
-      const { payload } = job.data;
-      const { match_id, request_id, requester_id, responder_id } = payload;
+    // Someone pressed accept: tell the other person. For an offer that is the helper; for a match that an admin proposed
+    // the helper accepts, so it is the person who asked (Sprint 164).
+    register('match_accepted', async (job) => {
+      const { match_id, request_id, requester_id, responder_id, accepted_by } = job.data.payload;
+      if (![requester_id, responder_id].includes(accepted_by)) return;
+      const recipientHelps = accepted_by === requester_id;
+      const found = await one(
+        `SELECT r.title, accepter.name AS actor_name
+         FROM requests.help_requests r JOIN auth.users accepter ON accepter.id = $2 WHERE r.id = $1`,
+        [request_id, accepted_by]
+      );
+      if (!found) return;
+      await createNotification({
+        user_id: recipientHelps ? responder_id : requester_id,
+        type: 'match_accepted',
+        actor_id: accepted_by,
+        data: {
+          match_id, request_id, request_title: found.title, actor_name: found.actor_name, recipient_helps: recipientHelps,
+        },
+        email: { kind: 'offer_accepted', subject_id: match_id },
+      });
+    });
 
-      try {
-        // Get request details
-        const requestResult = await query(
-          `SELECT r.title, u.name as requester_name
-           FROM requests.help_requests r
-           JOIN auth.users u ON r.requester_id = u.id
-           WHERE r.id = $1`,
-          [request_id]
-        );
-
-        const responderResult = await query(
-          `SELECT name FROM auth.users WHERE id = $1`,
-          [responder_id]
-        );
-
-        if (requestResult.rows.length > 0 && responderResult.rows.length > 0) {
-          const request = requestResult.rows[0];
-          const responder = responderResult.rows[0];
-
-          // Notify requester about new match
-          await createNotification({
-            user_id: requester_id,
-            type: 'match_created',
-            data: {
-              match_id,
-              request_id,
-              request_title: request.title,
-              responder_name: responder.name,
-            },
-          });
-
-          console.log('✅ match_created notification sent');
-        }
-      } catch (error) {
-        console.error('❌ Failed to process match_created event:', error);
-        throw error;
-      }
+    // An exchange in progress was cancelled: tell the other person, in the app only. The notice is the same whoever or
+    // whatever cancelled it, in its words and in what it stores, so it can't be read as "they left" or "they blocked you".
+    register('match_cancelled', async (job) => {
+      const { match_id, request_id, requester_id, responder_id, cancelled_by } = job.data.payload;
+      await tryEach([requester_id, responder_id].filter((person) => person && person !== cancelled_by), (person) => (
+        createNotification({ user_id: person, type: 'match_cancelled', actor_id: null, data: { match_id, request_id } })
+      ));
     });
 
     // Process match_completed events
-    const handleCompletion = async (job: Queue.Job) => {
-      console.log('Processing match_completed event:', job.data);
-
-      const { payload } = job.data;
-      const { match_id, request_id, requester_id, responder_id } = payload;
-
-      try {
-        // Get request details
-        const requestResult = await query(
-          `SELECT title FROM requests.help_requests WHERE id = $1`,
-          [request_id]
-        );
-
-        if (requestResult.rows.length > 0) {
-          const request = requestResult.rows[0];
-
-          // Notify both requester and responder
-          await createNotification({
-            user_id: requester_id,
-            type: 'match_completed',
-            data: {
-              match_id,
-              request_id,
-              request_title: request.title,
-            },
-          });
-
-          await createNotification({
-            user_id: responder_id,
-            type: 'match_completed',
-            data: {
-              match_id,
-              request_id,
-              request_title: request.title,
-            },
-          });
-
-          console.log('✅ match_completed notifications sent');
-        }
-      } catch (error) {
-        console.error('❌ Failed to process match_completed event:', error);
-        throw error;
+    const handleCompletion = logged('match_completed', async (job) => {
+      const { match_id, request_id, requester_id, responder_id } = job.data.payload;
+      const request = await one('SELECT title FROM requests.help_requests WHERE id = $1', [request_id]);
+      if (!request) return;
+      for (const user_id of [requester_id, responder_id]) {
+        await createNotification({
+          user_id, type: 'match_completed', actor_id: null, data: { match_id, request_id, request_title: request.title },
+        });
       }
-    };
+    });
     completionQueue.process('match_completed', handleCompletion);
 
     // Delayed/retried jobs resolve the live request and its current target audience again.
     // No community fan-out, provider routing or public push summary belongs here.
-    directedQueue.process('directed_request_created', async (job) => {
+    directedQueue.process('directed_request_created', logged('directed_request_created', async (job) => {
       const { request_id } = job.data.payload;
-      const audience = await query(`SELECT recipient.id AS user_id,r.title,r.inventory_item_id,u.name AS requester_name
+      const audience = await query(`SELECT recipient.id AS user_id,r.title,r.inventory_item_id,r.requester_id,u.name AS requester_name
         FROM requests.help_requests r
         JOIN auth.users u ON u.id=r.requester_id
         JOIN auth.users recipient ON recipient.id=r.directed_to_user_id OR EXISTS (
@@ -163,512 +182,290 @@ export async function initEventSubscriber() {
         WHERE r.id=$1 AND r.is_directed AND r.status='open' AND NOT r.expired
           AND recipient.id<>r.requester_id`, [request_id]);
       for (const recipient of audience.rows) {
-        await createNotification({ user_id: recipient.user_id, type: 'directed_request_created', data: {
-          request_id, requester_name: recipient.requester_name,
-          request_title: recipient.title, inventory_item_id: recipient.inventory_item_id,
-        } });
+        await createNotification({
+          user_id: recipient.user_id, type: 'directed_request_created', actor_id: recipient.requester_id,
+          data: {
+            request_id, requester_name: recipient.requester_name,
+            request_title: recipient.title, inventory_item_id: recipient.inventory_item_id,
+          },
+        });
       }
       await query('UPDATE inventory.borrow_notification_outbox SET delivered_at=NOW() WHERE request_id=$1', [request_id]);
-    });
+    }));
 
     // Process request_created events
     register('request_created', async (job) => {
-      console.log('Processing request_created event:', job.data);
+      const { request_id, community_id, requester_id, service_type } = job.data.payload;
+      const ask = await one(
+        `SELECT r.title, u.name AS requester_name
+         FROM requests.help_requests r JOIN auth.users u ON u.id = r.requester_id WHERE r.id = $1 AND NOT r.is_directed`,
+        [request_id]
+      );
+      if (!ask) return;
+      const data = { request_id, request_title: ask.title, requester_name: ask.requester_name };
 
-      const { payload } = job.data;
-      const { request_id, community_id, requester_id, title, service_type } = payload;
+      // Notify all community members except requester
+      const membersResult = await query(
+        `SELECT user_id FROM communities.members
+         WHERE community_id = $1 AND user_id != $2 AND status = 'active'`,
+        [community_id, requester_id]
+      );
+      for (const member of membersResult.rows) {
+        await createNotification({ user_id: member.user_id, type: 'new_request', actor_id: requester_id, data });
+      }
 
-      try {
-        // Get requester name
-        const requesterResult = await query(
-          `SELECT name FROM auth.users WHERE id = $1`,
-          [requester_id]
+      // Route to matching providers via direct DB query (preferred over internal HTTP call:
+      // avoids network latency and the existing GET /requests/providers endpoint lacks community_id filtering)
+      // member notifications sent first, provider routing is additive
+      if (service_type) {
+        // Filter by is_active only (not is_available): is_available defaults FALSE for new providers
+        // and controls browse visibility, not notification routing. Providers should be notified
+        // regardless of temporary availability status.
+        const providersResult = await query(
+          `SELECT DISTINCT pp.user_id
+           FROM requests.provider_profiles pp
+           JOIN communities.members cm ON cm.user_id = pp.user_id
+           WHERE pp.service_type = $1
+             AND pp.is_active = TRUE
+             AND cm.community_id = $2
+             AND cm.status = 'active'
+             AND pp.user_id != $3`,
+          [service_type, community_id, requester_id]
         );
-
-        if (requesterResult.rows.length > 0) {
-          const requester = requesterResult.rows[0];
-
-          // Notify all community members except requester
-          const membersResult = await query(
-            `SELECT user_id FROM communities.members
-             WHERE community_id = $1 AND user_id != $2 AND status = 'active'`,
-            [community_id, requester_id]
-          );
-
-          for (const member of membersResult.rows) {
-            await createNotification({
-              user_id: member.user_id,
-              type: 'new_request',
-              data: {
-                request_id,
-                request_title: title,
-                requester_name: requester.name,
-              },
-            });
-          }
-
-          // Route to matching providers via direct DB query (preferred over internal HTTP call:
-          // avoids network latency and the existing GET /requests/providers endpoint lacks community_id filtering)
-          // member notifications sent first, provider routing is additive
-          if (service_type) {
-            // Filter by is_active only (not is_available): is_available defaults FALSE for new providers
-            // and controls browse visibility, not notification routing. Providers should be notified
-            // regardless of temporary availability status.
-            const providersResult = await query(
-              `SELECT DISTINCT pp.user_id
-               FROM requests.provider_profiles pp
-               JOIN communities.members cm ON cm.user_id = pp.user_id
-               WHERE pp.service_type = $1
-                 AND pp.is_active = TRUE
-                 AND cm.community_id = $2
-                 AND cm.status = 'active'
-                 AND pp.user_id != $3`,
-              [service_type, community_id, requester_id]
-            );
-
-            for (const provider of providersResult.rows) {
-              await createNotification({
-                user_id: provider.user_id,
-                type: 'provider_request_matched',
-                data: {
-                  request_id,
-                  service_type,
-                  request_title: title,
-                  requester_name: requester.name,
-                },
-              });
-            }
-
-            console.log(`✅ provider_request_matched notifications sent to ${providersResult.rows.length} providers`);
-          }
-
-          console.log(`✅ request_created notifications sent to ${membersResult.rows.length} members`);
+        for (const provider of providersResult.rows) {
+          await createNotification({
+            user_id: provider.user_id, type: 'provider_request_matched', actor_id: requester_id, data: { ...data, service_type },
+          });
         }
-      } catch (error) {
-        console.error('❌ Failed to process request_created event:', error);
-        throw error;
       }
     });
 
-    // Process join_request_created events
+    // Someone asked to join: tell the community's admins, with the message as it stands on the membership.
     register('join_request_created', async (job) => {
-      console.log('Processing join_request_created event:', job.data);
-
-      const { payload } = job.data;
-      const { community_id, user_id, message } = payload;
-
-      try {
-        // Get community and user details
-        const communityResult = await query(
-          `SELECT name FROM communities.communities WHERE id = $1`,
-          [community_id]
-        );
-
-        const userResult = await query(
-          `SELECT name, email FROM auth.users WHERE id = $1`,
-          [user_id]
-        );
-
-        if (communityResult.rows.length > 0 && userResult.rows.length > 0) {
-          const community = communityResult.rows[0];
-          const user = userResult.rows[0];
-
-          // Notify all community admins
-          const adminsResult = await query(
-            `SELECT user_id FROM communities.members
-             WHERE community_id = $1 AND role = 'admin' AND status = 'active'`,
-            [community_id]
-          );
-
-          for (const admin of adminsResult.rows) {
-            await createNotification({
-              user_id: admin.user_id,
-              type: 'join_request',
-              data: {
-                community_id,
-                community_name: community.name,
-                user_id,
-                user_name: user.name,
-                user_email: user.email,
-                message: message || null,
-              },
-            });
-          }
-
-          console.log(`✅ join_request_created notifications sent to ${adminsResult.rows.length} admins`);
-        }
-      } catch (error) {
-        console.error('❌ Failed to process join_request_created event:', error);
-        throw error;
+      const { community_id, user_id } = job.data.payload;
+      const request = await one(
+        `SELECT m.id AS membership_id, m.join_request_message, c.name AS community_name, u.name AS user_name
+         FROM communities.members m
+         JOIN communities.communities c ON c.id = m.community_id
+         JOIN auth.users u ON u.id = m.user_id
+         WHERE m.community_id = $1 AND m.user_id = $2 AND m.status = 'pending'`,
+        [community_id, user_id]
+      );
+      if (!request) return;
+      const adminsResult = await query(
+        `SELECT user_id FROM communities.members
+         WHERE community_id = $1 AND role = 'admin' AND status = 'active'`,
+        [community_id]
+      );
+      for (const admin of adminsResult.rows) {
+        await createNotification({
+          user_id: admin.user_id,
+          type: 'join_request',
+          actor_id: user_id,
+          data: {
+            community_id,
+            community_name: request.community_name,
+            membership_id: request.membership_id,
+            user_id,
+            user_name: request.user_name,
+            message: request.join_request_message || null,
+          },
+        });
       }
     });
 
     // Process match_reminder events (published by cleanup-service cron job)
     register('match_reminder', async (job) => {
-      console.log('Processing match_reminder event:', job.data);
-
-      const { payload } = job.data;
-      const { match_id, responder_id, request_title, request_type, scheduled_at, travel_time_minutes } = payload;
-
-      try {
-        await createNotification({
-          user_id: responder_id,
-          type: 'match_reminder',
-          data: { match_id, scheduled_at, request_type, request_title, travel_time_minutes },
-        });
-
-        console.log(`✅ match_reminder notification sent to ${responder_id} for match ${match_id}`);
-      } catch (error) {
-        console.error('❌ Failed to process match_reminder event:', error);
-        throw error;
-      }
+      const { match_id, responder_id, request_type, scheduled_at, travel_time_minutes } = job.data.payload;
+      const match = await one(
+        `SELECT r.id AS request_id, r.title FROM requests.matches m
+         JOIN requests.help_requests r ON r.id = m.request_id WHERE m.id = $1 AND m.status = 'matched'`,
+        [match_id]
+      );
+      if (!match) return;
+      await createNotification({
+        user_id: responder_id,
+        type: 'match_reminder',
+        actor_id: null,
+        data: { match_id, request_id: match.request_id, scheduled_at, request_type, request_title: match.title, travel_time_minutes },
+      });
     });
 
     // Handle preferred_provider_selected event
     register('preferred_provider_selected', async (job) => {
-      console.log('Processing preferred_provider_selected event:', job.data);
-      const { payload } = job.data;
-      const { provider_user_id, request_id, requester_name, request_type, request_title } = payload;
-
-      if (!provider_user_id) {
-        console.warn('⚠️  preferred_provider_selected: missing provider_user_id, skipping notification');
-        return;
-      }
-
-      try {
-        await createNotification({
-          user_id: provider_user_id,
-          type: 'preferred_provider_selected',
-          data: { request_id, requester_name, request_type, request_title },
-        });
-        console.log('✅ preferred_provider_selected notification sent');
-      } catch (error) {
-        console.error('❌ Failed to process preferred_provider_selected event:', error);
-        throw error;
-      }
+      const { provider_user_id, request_id, request_type } = job.data.payload;
+      const ask = await one(
+        `SELECT r.title, r.requester_id, u.name AS requester_name
+         FROM requests.help_requests r JOIN auth.users u ON u.id = r.requester_id WHERE r.id = $1 AND NOT r.is_directed`,
+        [request_id]
+      );
+      if (!provider_user_id || !ask) return;
+      await createNotification({
+        user_id: provider_user_id,
+        type: 'preferred_provider_selected',
+        actor_id: ask.requester_id,
+        data: { request_id, requester_name: ask.requester_name, request_type, request_title: ask.title },
+      });
     });
 
     // Handle provider_review_received event
     register('provider_review_received', async (job) => {
-      console.log('Processing provider_review_received event:', job.data);
-      const { payload } = job.data;
-      const { provider_user_id } = payload;
-
-      if (!provider_user_id) {
-        console.warn('⚠️  provider_review_received: missing provider_user_id, skipping notification');
-        return;
-      }
-
-      try {
-        const { provider_id, reviewer_name, rating, review_excerpt } = payload;
-        await createNotification({
-          user_id: provider_user_id,
-          type: 'provider_review_received',
-          data: { provider_id, reviewer_name, rating, review_excerpt },
-        });
-        console.log('✅ provider_review_received notification sent');
-      } catch (error) {
-        console.error('❌ Failed to process provider_review_received event:', error);
-        throw error;
-      }
+      const { provider_user_id, review_id } = job.data.payload;
+      const review = provider_user_id && review_id && await one(
+        `SELECT v.provider_id, v.reviewer_id, v.stars, v.review_text, u.name AS reviewer_name
+         FROM reputation.provider_reviews v JOIN auth.users u ON u.id = v.reviewer_id WHERE v.id = $1`,
+        [review_id]
+      );
+      if (!review) return;
+      await createNotification({
+        user_id: provider_user_id,
+        type: 'provider_review_received',
+        actor_id: review.reviewer_id,
+        data: {
+          review_id, provider_id: review.provider_id, reviewer_name: review.reviewer_name, rating: review.stars,
+          review_excerpt: (review.review_text ?? '').substring(0, 80),
+        },
+      });
     });
 
     // Handle provider_went_on_duty event — push open requests in provider's communities
     register('provider_went_on_duty', async (job) => {
-      console.log('Processing provider_went_on_duty event:', job.data);
       // BUG-066: the publisher wraps every event as { eventType, payload, timestamp, source }.
       const { providerUserId, communityIds } = job.data.payload ?? {};
-
       if (!providerUserId || !communityIds?.length) return;
 
-      try {
-        const result = await query(
-          `SELECT DISTINCT hr.id, hr.title
-           FROM requests.help_requests hr
-           JOIN requests.request_communities rc ON rc.request_id = hr.id
-           -- dibs_pending requests are excluded by the status = 'open' equality check
-           WHERE /* not-directed */ NOT hr.is_directed AND rc.community_id = ANY($1) AND hr.status = 'open'
-           LIMIT 10`,
-          [communityIds]
-        );
-
-        const count = result.rows.length;
-        if (count === 0) return;
-
-        await sendPushToUsers(
-          [providerUserId],
-          'Requests waiting in your community',
-          `${count} open request${count > 1 ? 's' : ''} match your services. Tap to view.`,
-          { type: 'provider_on_duty', count }
-        );
-
-        console.log(`✅ provider_went_on_duty push sent to ${providerUserId} (${count} open requests)`);
-      } catch (error) {
-        console.error('❌ Failed to process provider_went_on_duty event:', error);
-      }
+      const result = await query(
+        `SELECT DISTINCT hr.id
+         FROM requests.help_requests hr
+         JOIN requests.request_communities rc ON rc.request_id = hr.id
+         -- dibs_pending requests are excluded by the status = 'open' equality check
+         WHERE /* not-directed */ NOT hr.is_directed AND rc.community_id = ANY($1) AND hr.status = 'open'
+         LIMIT 10`,
+        [communityIds]
+      );
+      const count = result.rows.length;
+      if (count === 0) return;
+      await tryPush({
+        recipient: providerUserId,
+        actor: null,
+        title: 'Requests waiting in your community',
+        body: `${count} open request${count > 1 ? 's' : ''} match your services. Tap to view.`,
+        data: { type: 'provider_on_duty', count },
+      });
     });
 
-    // Handle offer_submitted event — notify requester that an offer arrived
+    // A provider made an offer: tell the person who asked, by push and by email. It has no notice of its own in the app.
     register('offer_submitted', async (job) => {
-      console.log('Processing offer_submitted event:', job.data);
-      // BUG-066: fields live under job.data.payload.
-      const { requesterUserId, price } = job.data.payload ?? {};
-      if (!requesterUserId) {
-        console.warn('⚠️  offer_submitted: missing requesterUserId, skipping push');
-        return;
-      }
-
-      try {
-        const priceText = price ? ` for $${price}` : '';
-        await sendPushToUsers(
-          [requesterUserId],
-          'Someone offered to help',
-          `You received an offer${priceText}. Tap to review.`,
-          { type: 'offer_received' }
-        );
-
-        console.log(`✅ offer_submitted push sent to ${requesterUserId}`);
-      } catch (error) {
-        console.error('❌ Failed to process offer_submitted event:', error);
-      }
+      const offer = await providerOffer(job.data.payload);
+      if (!offer) return;
+      await queueActivityEmail(query, offer.requester_id, 'offer_received', offer.id);
+      const priceText = offer.price ? ` for $${offer.price}` : '';
+      await tryPush({
+        recipient: offer.requester_id,
+        actor: offer.provider_user_id,
+        title: 'Someone offered to help',
+        body: `You received an offer${priceText}. Tap to review.`,
+        data: { type: 'offer_received' },
+        stillTrue: offerStill(offer.id, 'pending'),
+      });
     });
 
-    // Handle offer_accepted event — notify provider their offer was accepted
+    // The person who asked accepted a provider's offer: tell the provider.
     register('offer_accepted', async (job) => {
-      console.log('Processing offer_accepted event:', job.data);
-      // BUG-066: fields live under job.data.payload.
-      const { providerUserId } = job.data.payload ?? {};
-      if (!providerUserId) {
-        console.warn('⚠️  offer_accepted: missing providerUserId, skipping push');
-        return;
-      }
-
-      try {
-        await sendPushToUsers(
-          [providerUserId],
-          'Offer accepted!',
-          'Your offer was accepted. Check your commitments.',
-          { type: 'offer_accepted' }
-        );
-
-        console.log(`✅ offer_accepted push sent to ${providerUserId}`);
-      } catch (error) {
-        console.error('❌ Failed to process offer_accepted event:', error);
-      }
+      const offer = await providerOffer(job.data.payload);
+      if (!offer) return;
+      await queueActivityEmail(query, offer.provider_user_id, 'offer_accepted', offer.id);
+      await tryPush({
+        recipient: offer.provider_user_id,
+        actor: offer.requester_id,
+        title: 'Offer accepted!',
+        body: 'Your offer was accepted. Check your commitments.',
+        data: { type: 'offer_accepted' },
+        stillTrue: offerStill(offer.id, 'accepted'),
+      });
     });
 
     // Handle offer_declined event — notify provider their offer was not accepted
     register('offer_declined', async (job) => {
-      console.log('Processing offer_declined event:', job.data);
-      // BUG-066: fields live under job.data.payload.
-      const { providerUserId } = job.data.payload ?? {};
-      if (!providerUserId) {
-        console.warn('⚠️  offer_declined: missing providerUserId, skipping push');
-        return;
-      }
-
-      try {
-        await sendPushToUsers(
-          [providerUserId],
-          'Offer declined',
-          'Your offer was not accepted this time.',
-          { type: 'offer_declined' }
-        );
-
-        console.log(`✅ offer_declined push sent to ${providerUserId}`);
-      } catch (error) {
-        console.error('❌ Failed to process offer_declined event:', error);
-      }
+      const offer = await providerOffer(job.data.payload);
+      if (!offer) return;
+      await tryPush({
+        recipient: offer.provider_user_id,
+        actor: offer.requester_id,
+        title: 'Offer declined',
+        body: 'Your offer was not accepted this time.',
+        data: { type: 'offer_declined' },
+        stillTrue: offerStill(offer.id, 'declined'),
+      });
     });
 
     // Handle dibs_submitted event — notify provider that a requester wants their help first
     register('dibs_submitted', async (job) => {
-      console.log('Processing dibs_submitted event:', job.data);
-      const { payload } = job.data;
-      const { dibsId, requestId, providerUserId, expiresAt } = payload;
-
-      if (!providerUserId || !requestId) {
-        console.warn('⚠️  dibs_submitted: missing providerUserId or requestId, skipping');
-        return;
-      }
-
-      try {
-        // Fetch requester name and expires_at from the dibs record
-        const dibsResult = await query(
-          `SELECT u.name AS requester_name, d.expires_at
-           FROM requests.dibs d
-           JOIN auth.users u ON u.id = d.requester_id
-           WHERE d.id = $1`,
-          [dibsId]
-        );
-
-        if (dibsResult.rows.length === 0) {
-          console.warn(`⚠️  dibs_submitted: dibs record ${dibsId} not found, skipping`);
-          return;
-        }
-
-        const { requester_name, expires_at } = dibsResult.rows[0];
-        const expiryTime = new Date(expiresAt ?? expires_at).toLocaleTimeString('en-US', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true,
-        });
-
-        await createNotification({
-          user_id: providerUserId,
-          type: 'dibs_submitted',
-          data: {
-            dibs_id: dibsId,
-            request_id: requestId,
-            requester_name,
-            expires_at: expiresAt ?? expires_at,
-            message: `${requester_name} wants your help first — respond by ${expiryTime}`,
-          },
-        });
-
-        console.log(`✅ dibs_submitted notification sent to provider ${providerUserId}`);
-      } catch (error) {
-        console.error('❌ Failed to process dibs_submitted event:', error);
-        throw error;
-      }
+      const { dibsId, requestId, providerUserId, expiresAt } = job.data.payload;
+      const dibs = providerUserId && requestId && await dibsRow(dibsId);
+      if (!dibs) return;
+      const until = expiresAt ?? dibs.expires_at;
+      const expiryTime = new Date(until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      await createNotification({
+        user_id: providerUserId,
+        type: 'dibs_submitted',
+        actor_id: dibs.requester_id,
+        data: {
+          dibs_id: dibsId,
+          request_id: requestId,
+          requester_name: dibs.requester_name,
+          expires_at: until,
+          message: `${dibs.requester_name} wants your help first — respond by ${expiryTime}`,
+        },
+      });
     });
 
     // Handle dibs_accepted event — notify requester that the provider accepted
     register('dibs_accepted', async (job) => {
-      console.log('Processing dibs_accepted event:', job.data);
-      const { payload } = job.data;
-      const { dibsId, requestId } = payload;
-
-      if (!dibsId || !requestId) {
-        console.warn('⚠️  dibs_accepted: missing dibsId or requestId, skipping');
-        return;
-      }
-
-      try {
-        // Fetch requester_id and provider name from dibs + users
-        const result = await query(
-          `SELECT d.requester_id, u.name AS provider_name
-           FROM requests.dibs d
-           JOIN auth.users u ON u.id = d.provider_user_id
-           WHERE d.id = $1`,
-          [dibsId]
-        );
-
-        if (result.rows.length === 0) {
-          console.warn(`⚠️  dibs_accepted: dibs record ${dibsId} not found, skipping`);
-          return;
-        }
-
-        const { requester_id, provider_name } = result.rows[0];
-
-        await createNotification({
-          user_id: requester_id,
-          type: 'dibs_accepted',
-          data: {
-            dibs_id: dibsId,
-            request_id: requestId,
-            provider_name,
-            message: `${provider_name} accepted your dibs request`,
-          },
-        });
-
-        console.log(`✅ dibs_accepted notification sent to requester ${requester_id}`);
-      } catch (error) {
-        console.error('❌ Failed to process dibs_accepted event:', error);
-        throw error;
-      }
+      const { dibsId, requestId } = job.data.payload;
+      const dibs = dibsId && requestId && await dibsRow(dibsId);
+      if (!dibs) return;
+      await createNotification({
+        user_id: dibs.requester_id,
+        type: 'dibs_accepted',
+        actor_id: dibs.provider_user_id,
+        data: {
+          dibs_id: dibsId, request_id: requestId, provider_name: dibs.provider_name,
+          message: `${dibs.provider_name} accepted your dibs request`,
+        },
+      });
     });
 
     // Handle dibs_declined event — notify requester that provider passed, request is now public
     register('dibs_declined', async (job) => {
-      console.log('Processing dibs_declined event:', job.data);
-      const { payload } = job.data;
-      const { dibsId, requestId } = payload;
-
-      if (!dibsId || !requestId) {
-        console.warn('⚠️  dibs_declined: missing dibsId or requestId, skipping');
-        return;
-      }
-
-      try {
-        // Fetch requester_id and provider name from dibs + users
-        const result = await query(
-          `SELECT d.requester_id, u.name AS provider_name
-           FROM requests.dibs d
-           JOIN auth.users u ON u.id = d.provider_user_id
-           WHERE d.id = $1`,
-          [dibsId]
-        );
-
-        if (result.rows.length === 0) {
-          console.warn(`⚠️  dibs_declined: dibs record ${dibsId} not found, skipping`);
-          return;
-        }
-
-        const { requester_id, provider_name } = result.rows[0];
-
-        await createNotification({
-          user_id: requester_id,
-          type: 'dibs_declined',
-          data: {
-            dibs_id: dibsId,
-            request_id: requestId,
-            provider_name,
-            message: `${provider_name} passed — your request is now public`,
-          },
-        });
-
-        console.log(`✅ dibs_declined notification sent to requester ${requester_id}`);
-      } catch (error) {
-        console.error('❌ Failed to process dibs_declined event:', error);
-        throw error;
-      }
+      const { dibsId, requestId } = job.data.payload;
+      const dibs = dibsId && requestId && await dibsRow(dibsId);
+      if (!dibs) return;
+      await createNotification({
+        user_id: dibs.requester_id,
+        type: 'dibs_declined',
+        actor_id: dibs.provider_user_id,
+        data: {
+          dibs_id: dibsId, request_id: requestId, provider_name: dibs.provider_name,
+          message: `${dibs.provider_name} passed — your request is now public`,
+        },
+      });
     });
 
     // Handle dibs_expired event — notify requester that the dibs window closed, request is now public
     // Handles both camelCase (request-service test route) and snake_case (cleanup-service cron job) payloads
     register('dibs_expired', async (job) => {
-      console.log('Processing dibs_expired event:', job.data);
       const { payload } = job.data;
-
-      // Normalize camelCase vs snake_case keys from different publishers
       const dibsId = payload.dibsId ?? payload.dibs_id;
       const requestId = payload.requestId ?? payload.request_id;
-
-      if (!dibsId) {
-        console.warn('⚠️  dibs_expired: missing dibs id, skipping');
-        return;
-      }
-
-      try {
-        // Fetch requester_id from the dibs record
-        const result = await query(
-          `SELECT requester_id FROM requests.dibs WHERE id = $1`,
-          [dibsId]
-        );
-
-        if (result.rows.length === 0) {
-          console.warn(`⚠️  dibs_expired: dibs record ${dibsId} not found, skipping`);
-          return;
-        }
-
-        const { requester_id } = result.rows[0];
-
-        await createNotification({
-          user_id: requester_id,
-          type: 'dibs_expired',
-          data: {
-            dibs_id: dibsId,
-            request_id: requestId,
-            message: 'Your dibs window closed — your request is now public',
-          },
-        });
-
-        console.log(`✅ dibs_expired notification sent to requester ${requester_id}`);
-      } catch (error) {
-        console.error('❌ Failed to process dibs_expired event:', error);
-        throw error;
-      }
+      const dibs = dibsId && await dibsRow(dibsId);
+      if (!dibs) return;
+      await createNotification({
+        user_id: dibs.requester_id,
+        type: 'dibs_expired',
+        actor_id: null,
+        data: { dibs_id: dibsId, request_id: requestId, message: 'Your dibs window closed — your request is now public' },
+      });
     });
 
     // A split or merge vote opened, or closed on its date without passing (Sprint 163): tell every active member.
@@ -678,6 +475,8 @@ export async function initEventSubscriber() {
     register('fusion_vote_closed', (job) => notifyFusionVoters('fusion_vote_closed', job.data.payload));
 
     startConsumerQueue('notification', handlers, REDIS_URL);
+    // A borrow job once held the ask's title too.
+    void forgetOldJobs('karmyq-directed-notifications', () => directedQueue.getJobs(['completed', 'failed']));
 
     console.log('✅ Event subscriber initialized');
   } catch (error) {

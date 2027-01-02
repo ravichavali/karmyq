@@ -10,7 +10,7 @@ jest.mock('bull', () => function MockBull() {
 });
 jest.mock('../../src/database/db', () => ({ query: (...args: unknown[]) => mockQuery(...args) }));
 jest.mock('../../src/services/notificationService', () => ({ createNotification: (...args: unknown[]) => mockCreate(...args) }));
-jest.mock('../../src/lib/expoPush', () => ({ sendPushToUsers: jest.fn() }));
+jest.mock('../../src/lib/expoPush', () => ({ sendPush: jest.fn() }));
 
 import { initEventSubscriber } from '../../src/events/subscriber';
 import { generateNotification } from '../../src/templates/notificationTemplates';
@@ -22,7 +22,9 @@ beforeAll(async () => { await initEventSubscriber(); });
 beforeEach(() => {
   mockCreate.mockReset().mockResolvedValue(null);
   mockQuery.mockReset().mockImplementation(async (sql: string, [id]: [string]) => (
-    /SELECT name/.test(sql) ? { rows: [{ name: `Community ${id}` }] } : { rows: (members[id] ?? []).map((user_id) => ({ user_id })) }
+    /FROM communities\.(split|fusion)_proposals/.test(sql)
+      ? { rows: [{ name: 'Community A', group_a_name: 'North', group_b_name: 'South', merged_community_name: 'Both' }] }
+      : { rows: (members[id] ?? []).map((user_id) => ({ user_id })) }
   ));
 });
 const deliver = async (type: string, payload: object) => {
@@ -30,8 +32,8 @@ const deliver = async (type: string, payload: object) => {
   return mockCreate.mock.calls.map(([{ user_id, type: kind, data }]) => ({ user_id, ...generateNotification(kind, data) }));
 };
 
-const splitVote = { community_id: 'A', proposal_id: 'p1', group_a_name: 'North', group_b_name: 'South', voting_ends_at: ENDS };
-const fusionVote = { community_a_id: 'A', community_b_id: 'B', proposal_id: 'p2', merged_community_name: 'Both', voting_ends_at: ENDS };
+const splitVote = { community_id: 'A', proposal_id: 'p1', voting_ends_at: ENDS };
+const fusionVote = { community_a_id: 'A', community_b_id: 'B', proposal_id: 'p2', voting_ends_at: ENDS };
 
 it('a split vote opened', async () => {
   const sent = await deliver('split_vote_started', splitVote);

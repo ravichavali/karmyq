@@ -8,7 +8,7 @@
  * request when `INTERNAL_SECRET` was unset — and no Compose file ever set it for this service.
  *
  * These assertions drive the REAL Express app with the REAL guard. Only the push transport
- * (`sendPushToUsers`), the database and the Bull subscriber are mocked, so no assertion here can
+ * (`sendPush`), the database and the Bull subscriber are mocked, so no assertion here can
  * pass because a stub said so. Every rejection additionally asserts the transport was never
  * invoked: a status code alone would not prove the guard ran BEFORE the handler, and mount order
  * is the half of BUG-051 that a status-only check cannot see.
@@ -27,7 +27,7 @@ jest.mock('../../src/events/subscriber', () => ({
 
 jest.mock('../../src/lib/expoPush', () => ({
   __esModule: true,
-  sendPushToUsers: jest.fn(),
+  sendPush: jest.fn(),
 }));
 
 jest.mock('../../src/services/notificationService', () => {
@@ -43,14 +43,14 @@ jest.mock('../../src/services/notificationService', () => {
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import app from '../../src/index';
-import { sendPushToUsers } from '../../src/lib/expoPush';
+import { sendPush as realSendPush } from '../../src/lib/expoPush';
 import {
   getUserNotifications,
   getUnreadCount,
   getUserPreferences,
 } from '../../src/services/notificationService';
 
-const sendPush = sendPushToUsers as jest.MockedFunction<typeof sendPushToUsers>;
+const sendPush = realSendPush as jest.MockedFunction<typeof realSendPush>;
 const listNotifications = getUserNotifications as jest.MockedFunction<typeof getUserNotifications>;
 const unreadCount = getUnreadCount as jest.MockedFunction<typeof getUnreadCount>;
 const userPreferences = getUserPreferences as jest.MockedFunction<typeof getUserPreferences>;
@@ -58,6 +58,7 @@ const userPreferences = getUserPreferences as jest.MockedFunction<typeof getUser
 const SECRET = 'bug-051-internal-secret-value';
 const JWT_SECRET = 'bug-051-jwt-secret';
 const USER_ID = '11111111-1111-1111-1111-111111111111';
+const OTHER_ID = '22222222-2222-2222-2222-222222222222';
 const PAYLOAD = { user_ids: [USER_ID], title: 'Community update', body: 'A neighbour replied' };
 
 function bearer(): string {
@@ -67,7 +68,7 @@ function bearer(): string {
 // Root jest config sets resetMocks, which wipes module-scope implementations before each test.
 beforeEach(() => {
   process.env.INTERNAL_SECRET = SECRET;
-  sendPush.mockResolvedValue(undefined);
+  sendPush.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -148,18 +149,20 @@ describe('POST /notifications/push/send — internal guard', () => {
     expect(JSON.stringify(response.body)).not.toContain(SECRET);
   });
 
-  it('admits the correct secret and forwards the exact payload to the transport', async () => {
+  // Sprint 164: each person goes through the delivery gate on their own, with the person the words name.
+  it.each([[undefined, null], [OTHER_ID, OTHER_ID]])('admits the correct secret and forwards the exact payload to the transport (actor_id %s)', async (actor_id, actor) => {
     const data = { requestId: 'abc' };
 
     const response = await request(app)
       .post('/notifications/push/send')
       .set('x-internal-secret', SECRET)
-      .send({ ...PAYLOAD, data });
+      .send({ ...PAYLOAD, data, user_ids: [USER_ID, OTHER_ID], actor_id });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ success: true, data: {} });
-    expect(sendPush).toHaveBeenCalledTimes(1);
-    expect(sendPush).toHaveBeenCalledWith([USER_ID], PAYLOAD.title, PAYLOAD.body, data);
+    expect(sendPush.mock.calls.map(([push]) => push)).toEqual([USER_ID, OTHER_ID].map((recipient) => (
+      { recipient, actor, title: PAYLOAD.title, body: PAYLOAD.body, data }
+    )));
   });
 
   it('still validates the body AFTER the guard admits the caller', async () => {

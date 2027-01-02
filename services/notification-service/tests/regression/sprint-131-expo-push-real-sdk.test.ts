@@ -1,7 +1,7 @@
 /**
  * Sprint 131 D4 — expo-server-sdk 6 → 7 (#230), exercised through the REAL SDK, loaded the way production loads it.
  *
- * `sprint-131-push-internal-auth.test.ts` mocks `sendPushToUsers`, so before this file no test touched the SDK.
+ * `sprint-131-push-internal-auth.test.ts` mocks `sendPush`, so before this file no test touched the SDK.
  * Production reaches the SDK through Node's own require() (see the comment in src/lib/expoPush.ts), and Jest's
  * module loader is not Node's, so each case runs the real code in a plain `node` child
  * (tests/helpers/expo-push-child.cjs, whose header describes it) against a local stub of Expo's push API.
@@ -33,6 +33,7 @@ interface ChildReport {
   sdkLoadedByRequire: boolean;
   outcome: 'resolved' | 'rejected';
   error?: string;
+  openConnections: number;
   consoleErrors: unknown[][];
 }
 
@@ -54,7 +55,7 @@ const OFFER_RECEIVED = {
 let stub: http.Server;
 let stubUrl: string;
 let received: ExpoRequest[] = [];
-let answer: (messages: Message[]) => { status: number; body: unknown };
+let answer: (messages: Message[]) => { status: number; body: unknown } | 'never';
 
 const okTicket = (i: number) => ({ status: 'ok', id: `ticket-${i}` });
 const okTickets = (messages: Message[]) => ({ status: 200, body: { data: messages.map((_, i) => okTicket(i)) } });
@@ -63,7 +64,7 @@ const okTickets = (messages: Message[]) => ({ status: 200, body: { data: message
 const CHILD_DEADLINE_MS = 20_000;
 const liveChildren = new Set<ChildProcess>();
 
-/** Run sendPushToUsers in a plain `node` child and return what it reports. */
+/** Run sendPush in a plain `node` child and return what it reports. */
 function sendInChild(call: PushCall, { expoBaseUrl }: { expoBaseUrl?: string } = {}): Promise<ChildReport> {
   return new Promise((resolve, reject) => {
     // An undefined value is dropped from the child's environment, so no inherited EXPO_BASE_URL survives.
@@ -78,7 +79,7 @@ function sendInChild(call: PushCall, { expoBaseUrl }: { expoBaseUrl?: string } =
       }
     });
     liveChildren.add(child);
-    child.stdin?.end(JSON.stringify({ userIds: ['user-1'], ...call }));
+    child.stdin?.end(JSON.stringify(call));
   });
 }
 
@@ -89,7 +90,9 @@ beforeAll(async () => {
     const json = (req.headers['content-encoding'] === 'gzip' ? zlib.gunzipSync(raw) : raw).toString('utf8');
     const messages = JSON.parse(json) as Message[];
     received.push({ method: req.method ?? '', url: req.url ?? '', headers: req.headers, messages });
-    const { status, body } = answer(messages);
+    const given = answer(messages);
+    if (given === 'never') return;
+    const { status, body } = given;
     res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
     res.end(JSON.stringify(body));
   });
@@ -109,7 +112,7 @@ beforeEach(() => {
   answer = okTickets;
 });
 
-describe('sendPushToUsers through the real expo-server-sdk (Sprint 131 D4)', () => {
+describe('sendPush through the real expo-server-sdk (Sprint 131 D4)', () => {
   it('sends one message per valid token and logs an error ticket with its message and details', async () => {
     const unregistered = '"ExponentPushToken[aaa]" is not a registered push notification recipient';
     const details = { error: 'DeviceNotRegistered', expoPushToken: 'ExponentPushToken[aaa]' };
@@ -136,7 +139,7 @@ describe('sendPushToUsers through the real expo-server-sdk (Sprint 131 D4)', () 
       { to: 'ExponentPushToken[aaa]', ...OFFER_RECEIVED },
       { to: 'ExponentPushToken[bbb]', ...OFFER_RECEIVED },
     ]);
-    expect(report.consoleErrors).toEqual([['[expoPush] Push ticket error:', unregistered, details]]);
+    expect(report.consoleErrors).toEqual([['[expoPush] Push ticket error:', 'DeviceNotRegistered']]); // Expo's message quotes the token
   });
 
   it('sends every chunk of a 101-recipient push and logs every error ticket, with data {} when none is given', async () => {
@@ -167,18 +170,7 @@ describe('sendPushToUsers through the real expo-server-sdk (Sprint 131 D4)', () 
     expect(received.flatMap((request) => request.messages)).toEqual(
       tokens.map((to) => ({ to, title, body, data: {} })),
     );
-    expect(report.consoleErrors).toEqual([
-      [
-        '[expoPush] Push ticket error:',
-        '"ExponentPushToken[t0]" is not a registered push notification recipient',
-        { error: 'DeviceNotRegistered', expoPushToken: 'ExponentPushToken[t0]' },
-      ],
-      [
-        '[expoPush] Push ticket error:',
-        '"ExponentPushToken[t1]" is not a registered push notification recipient',
-        { error: 'DeviceNotRegistered', expoPushToken: 'ExponentPushToken[t1]' },
-      ],
-    ]);
+    expect(report.consoleErrors).toEqual(Array(2).fill(['[expoPush] Push ticket error:', 'DeviceNotRegistered']));
   });
 
   it('sends nothing when no stored token is a valid Expo push token', async () => {
@@ -200,6 +192,16 @@ describe('sendPushToUsers through the real expo-server-sdk (Sprint 131 D4)', () 
     expect(report.outcome).toBe('rejected');
     expect(report.error).toContain('stub outage');
     expect(received).toHaveLength(1); // not retried: the SDK retries only a 429
+  });
+
+  // Sprint 164: the accounts are locked while a push is handed over, so a service that hangs is cut off, not waited for.
+  it('is cut off after ten seconds: our connection is gone before the call settles, and nothing is sent again', async () => {
+    answer = () => 'never';
+    const report = await sendInChild({ tokens: ['ExponentPushToken[aaa]'], ...OFFER_RECEIVED }, { expoBaseUrl: stubUrl });
+    expect(report.outcome).toBe('rejected');
+    expect(report.error).toContain('longer than ten seconds');
+    expect(report.openConnections).toBe(0);
+    expect(received).toHaveLength(1);
   });
 
   it('cannot reach the real Expo service: without EXPO_BASE_URL the SDK dials exp.host and the child blocks it', async () => {

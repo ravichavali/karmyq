@@ -5,6 +5,27 @@
 
 ## Purpose
 
+**Sprint 164 PR A (ADR-115): the only service that sends email, and one gate for every notice, push and email.**
+- **Sending.** `src/email/` holds it all. `settings.ts` reads the mail settings (only this file does), `connection.ts` speaks
+  SMTP with `nodemailer` and turns failures into our own codes, `lease.ts` decides whether email works, `outbox.ts` claims and
+  finishes rows, `messages.ts` writes the four emails, and `sender.ts` runs a pass every five seconds. `notifications.mail_ready()`
+  is true only while the lease holds its advisory lock. `/health` answers `mail`: `off`, `incomplete`, `failing` or `ok`.
+  What a refusal is about decides what it ends (`readFailure`, `endsThePromise`): one address, one text, or the service. The
+  connection has one conversation at a time, so a lease check never lands in a message.
+  Operator's page: `docs/PRODUCTION_DEPLOYMENT.md`, "Email".
+- **Switches.** `src/services/preferences.ts` is the one reader. A general switch that is off can't be turned on by a setting
+  for one event. Email is TRUE by default. `POST /notifications/email-off` turns email off with the key from an email, no sign-in.
+- **Delivery.** SSE, Expo push and email reach a person only through the shared `deliver()`. `src/lib/expoPush.ts` exports one
+  function, `sendPush({ recipient, actor, title, body, data, stillTrue })`.
+- **Notices.** `createNotification` stores the notice and queues its email in one transaction. A template says whether it
+  `names` an actor and what it `quotes`; `assertTraceable` refuses a notice that leaves out the matching id (`actor_id`, and
+  the id of what is quoted). `ONCE_PER` has three more types: `match_created`, `match_accepted`, `match_cancelled`.
+- **Events.** Jobs hold ids, so every handler looks its words up when it runs. `match_accepted` and `match_cancelled` are
+  consumed now (20 routed events). A cancelled notice has the same words whoever caused it. `request_created` leaves directed
+  asks out.
+- Tests: `tests/regression/sprint-164-*.test.ts`; root `tests/integration/sprint-164-*.integration.test.ts` and
+  `tests/regression/sprint-164-*.test.ts`.
+
 **Sprint 163 (BUG-153).** Two routed events more: `split_vote_closed` and `fusion_vote_closed`, sent once when a vote reaches
 its closing date without passing. They notify the active members of the community, or of both, in the app only. The two
 `*_vote_started` notices now name the closing time in UTC, and all four link to their own proposal
@@ -29,8 +50,8 @@ request discovery excludes directed asks. Existing notification caller ownership
 arrive only on `karmyq-events-notification`, and `match_completed` only on `karmyq-completion-notification`. The unused
 `export default eventQueue` is removed. Notification is now the only `EVENT_CONSUMERS` entry.
 
-**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (now the 18 events `eventsFor('notification')`
-returns after Sprint 163) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
+**Sprint 133 PR Q (ADR-101, BUG-060, BUG-066).** Every routed handler (now the 20 events `eventsFor('notification')`
+returns after Sprint 164) is registered on **`karmyq-events-notification`**, a queue no other service attaches to, via
 `startConsumerQueue`. The service refuses to start if that set differs from the routing table. The same handlers stayed
 on `karmyq-events` for one release to drain jobs published before the deploy; Sprint 134 PR L removed them (above). The
 `offer_submitted`, `offer_accepted`, `offer_declined` and `provider_went_on_duty` push handlers now read
@@ -87,7 +108,7 @@ CREATE TABLE notifications.preferences (
   event_type VARCHAR(50) NOT NULL,        -- Which event this preference applies to
   in_app_enabled BOOLEAN DEFAULT TRUE,
   push_enabled BOOLEAN DEFAULT TRUE,
-  email_enabled BOOLEAN DEFAULT FALSE,
+  email_enabled BOOLEAN DEFAULT TRUE,         -- Sprint 164
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(user_id, event_type, community_id)
@@ -98,10 +119,17 @@ CREATE TABLE notifications.global_preferences (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   in_app_enabled BOOLEAN DEFAULT TRUE,
   push_enabled BOOLEAN DEFAULT TRUE,
-  email_enabled BOOLEAN DEFAULT FALSE,
+  email_enabled BOOLEAN DEFAULT TRUE,        -- Sprint 164
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  email_off_key UUID NOT NULL UNIQUE DEFAULT gen_random_uuid()  -- the key in an email's off link
 );
+
+-- notifications.email_outbox (Sprint 164): what to send, by id. No address, subject line or link is ever stored.
+--   kind 'confirm_email' | 'reset_password' | 'offer_received' | 'offer_accepted'; subject_id for the last two
+--   state 'queued' | 'sending' | 'sent' | 'failed' | 'dropped'; last_error is a code of our own
+--   auth-service inserts the account kinds, this service the other two; only this service updates rows
+-- notifications.mail_state (Sprint 164): one row, written by the sender. Read it through notifications.mail_ready().
 
 -- Indexes
 CREATE INDEX idx_notifications_user_id ON notifications.notifications(user_id);
@@ -122,6 +150,8 @@ The service uses template-based notifications for consistency:
 | Type | Description | Recipients |
 |------|-------------|-----------|
 | `match_created` | Someone offered to help with your request | Requester |
+| `match_accepted` | An offer was accepted, or a suggested helper agreed | Whoever did not press accept |
+| `match_cancelled` | An exchange in progress was cancelled | The other person, or both when neither did it |
 | `match_completed` | Help exchange was completed | Both requester and helper |
 | `karma_awarded` | Template retained without an event subscription; no service publishes this event | User who earned karma |
 | `new_request` | New help request in your community | Community members |
@@ -318,14 +348,14 @@ Get user's notification preferences.
     "global": {
       "in_app_enabled": true,
       "push_enabled": true,
-      "email_enabled": false
+      "email_enabled": true
     },
     "event_specific": [
       {
         "event_type": "match_created",
         "in_app_enabled": true,
         "push_enabled": true,
-        "email_enabled": false
+        "email_enabled": true
       }
     ]
   }
@@ -372,7 +402,7 @@ guard skipped the comparison entirely when the secret was unconfigured, and no C
 for this service). A wrong secret gets `403 FORBIDDEN`; secrets are compared as SHA-256 digests via
 `timingSafeEqual` and neither is ever logged.
 
-No in-repo caller uses this HTTP route today. Event handlers call `sendPushToUsers()` in process
+No in-repo caller uses this HTTP route today. Event handlers call `sendPush()` in process
 (`src/events/subscriber.ts` imports it directly), so failing closed breaks no existing flow.
 
 **Request:**
@@ -553,6 +583,16 @@ REDIS_URL=redis://localhost:6379
 # Wired in docker-compose.yml and docker-compose.prod.yml; the demo host sets it in .env.demo.
 INTERNAL_SECRET=dev_internal_secret_change_in_production
 
+# Email (Sprint 164). Off by default; what each one means: docs/PRODUCTION_DEPLOYMENT.md, "Email"
+MAIL_ENABLED=false
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASSWORD=
+MAIL_FROM=
+MAIL_DAILY_LIMIT=200
+FRONTEND_URL=http://localhost:3000   # the start of every link in an email
+
 # Logging
 LOG_LEVEL=info                   # debug, info, warn, error
 ```
@@ -564,9 +604,12 @@ LOG_LEVEL=info                   # debug, info, warn, error
 
 ### Routes
 - `src/routes/notifications.ts` - Notification CRUD, preferences, SSE endpoint
+- `src/routes/emailOff.ts` - `POST /notifications/email-off?key=`: the off link of an email, no sign-in
 
 ### Services
-- `src/services/notificationService.ts` - Notification creation, preference checking
+- `src/services/notificationService.ts` - Notification creation, and the email that goes with it
+- `src/services/preferences.ts` - The one reader of the switches
+- `src/email/` - Everything about email (Sprint 164)
 - `src/templates/notificationTemplates.ts` - Notification templates
 
 ### Events
@@ -623,67 +666,24 @@ Push delivery exists; extend it rather than following an older recipe.
 
 - **Token registration** is in auth-service: `POST /auth/push-tokens` and `DELETE /auth/push-tokens`
   (`services/auth-service/src/routes/pushTokens.ts`) write `auth.device_push_tokens`.
-- **Delivery** is `sendPushToUsers()` in `src/lib/expoPush.ts`: it reads those tokens, drops any that
-  `Expo.isExpoPushToken` rejects, sends in chunks of at most 100, and logs error tickets.
+- **Delivery** is `sendPush()` in `src/lib/expoPush.ts`, for one recipient at a time and through the shared delivery gate:
+  under the gate's locks it reads that person's push switch and tokens, drops any that `Expo.isExpoPushToken` rejects, sends in
+  chunks of at most 100, and logs error tickets. `actor` is the person named, or `null` when nobody is.
 - **Callers** are the `provider_went_on_duty`, `offer_submitted`, `offer_accepted` and `offer_declined`
   handlers in `src/events/subscriber.ts`, plus the internal `POST /notifications/push/send` route.
 - The SDK is pure ESM and reaches this CommonJS build through `require()` — see *Sprint 131 D4* below.
 
-### Add Email Notifications
+### Add a kind of email
 
-1. **Install email library:**
-```bash
-npm install nodemailer
-```
+Sending exists (see *Sprint 164* at the top); a new kind takes five places, and none of them sends by itself.
 
-2. **Create email service:**
-```typescript
-// src/services/emailService.ts
-import nodemailer from 'nodemailer';
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASSWORD,
-  },
-});
-
-export async function sendEmail(user_id: string, notification: any) {
-  // Get user email
-  const user = await query(
-    `SELECT email, name FROM auth.users WHERE id = $1`,
-    [user_id]
-  );
-
-  if (!user.rows[0]) return;
-
-  await transporter.sendMail({
-    from: 'KarmyQ <notifications@karmyq.org>',
-    to: user.rows[0].email,
-    subject: notification.title,
-    text: notification.body,
-    html: generateEmailHTML(notification),
-  });
-}
-
-function generateEmailHTML(notification: any) {
-  return `
-    <h2>${notification.title}</h2>
-    <p>${notification.body}</p>
-    ${notification.action_url ? `<a href="${notification.action_url}">View Details</a>` : ''}
-  `;
-}
-```
-
-3. **Call from createNotification:**
-```typescript
-// src/services/notificationService.ts
-if (shouldSend.email_enabled) {
-  await sendEmail(user_id, createdNotification);
-}
-```
+1. A migration that widens `email_outbox_kind_check`. The list of kinds is closed on purpose: each one is the maintainer's decision.
+2. `EmailKind` and the words in `src/email/messages.ts`. `loadMessage` reads, under the gate's locks, what the message needs,
+   and throws `Dropped` when it no longer holds.
+3. `personNamed` in the same file, when the email names someone.
+4. How long it is worth sending: `WORTH_SENDING` in `src/email/outbox.ts`.
+5. The writer: pass `email` to `createNotification`, so the notice and the email are stored together. Account emails are queued
+   by auth-service.
 
 ### Add Event-Specific Preferences
 
@@ -707,39 +707,6 @@ router.put('/:userId/preferences/:eventType', async (req, res) => {
   );
 
   res.json({ success: true, message: 'Preferences updated' });
-});
-```
-
-### Add Notification Batching (Daily Digest)
-
-```typescript
-// src/cron/dailyDigest.ts
-import cron from 'node-cron';
-
-// Run every day at 8 AM
-cron.schedule('0 8 * * *', async () => {
-  // Get users with daily digest enabled
-  const users = await query(
-    `SELECT DISTINCT user_id
-     FROM notifications.global_preferences
-     WHERE email_enabled = TRUE`
-  );
-
-  for (const user of users.rows) {
-    // Get unread notifications from last 24 hours
-    const notifications = await query(
-      `SELECT * FROM notifications.notifications
-       WHERE user_id = $1
-         AND read = FALSE
-         AND created_at > NOW() - INTERVAL '24 hours'
-       ORDER BY created_at DESC`,
-      [user.user_id]
-    );
-
-    if (notifications.rows.length > 0) {
-      await sendDigestEmail(user.user_id, notifications.rows);
-    }
-  }
 });
 ```
 
@@ -1017,7 +984,7 @@ guard ran *before* the handler. The suite was shown to discriminate: the legacy 
 anonymous caller with 200 and reaches the handler, where the fixed guard answers 503 and does not.
 
 No caller was broken: nothing in the repo invokes this HTTP route. `src/events/subscriber.ts`
-imports `sendPushToUsers()` and calls it in process, which is what the old "called by event
+imports `sendPush()` and calls it in process, which is what the old "called by event
 handlers" note in this file actually described.
 
 Not changed: `docker-compose.qa.yml`, `.staging.yml` and `.test.yml` still omit `INTERNAL_SECRET`
@@ -1046,7 +1013,7 @@ does not depend on that. Both are the same class today, so behavior is unchanged
 dynamic `import()` was wrong and is corrected.
 
 `tests/regression/sprint-131-expo-push-real-sdk.test.ts` is the first test to exercise the SDK at all — the
-BUG-051 suite mocks `sendPushToUsers` out. Jest's module loader is not the one production uses, so each case runs
+BUG-051 suite mocks `sendPush` out. Jest's module loader is not the one production uses, so each case runs
 in a plain `node` child (`tests/helpers/expo-push-child.cjs`). The child loads `expoPush.ts` through ts-node with
 this service's tsconfig (the same emit as `npm run build`), resolves modules from the file's real location and
 substitutes only the database; the real
