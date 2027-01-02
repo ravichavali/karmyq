@@ -91,8 +91,9 @@ const providerOffer = (payload: any) => one(
    FROM provider.offers o JOIN requests.help_requests r ON r.id = o.request_id WHERE o.id = $1`,
   [payload?.offer_id ?? payload?.offerId]
 );
+/** Held until the push has left, so an offer that is withdrawn meanwhile waits, or came first and nothing leaves. */
 const offerStill = (id: string, status: string) => async (q: Query) =>
-  (await q('SELECT 1 FROM provider.offers WHERE id = $1 AND status = $2', [id, status])).rows.length > 0;
+  (await q('SELECT 1 FROM provider.offers WHERE id = $1 AND status = $2 FOR SHARE', [id, status])).rows.length > 0;
 
 /** The dibs with the two people and their names, as they are now. */
 const dibsRow = (id: string) => one(

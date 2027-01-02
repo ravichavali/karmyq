@@ -245,6 +245,9 @@ Where the code differs from the text above, this section holds.
 - **`POST /auth/email/resend` and `PUT /auth/email` say whether a link was queued** (`queued`), and the page doesn't promise one that wasn't.
 - **`shouldSendNotification` is gone.** `services/preferences.ts` has the one rule for in-app and push and the one for email.
 - **`deliver()` has a helper beside it**, `cuttableDispatcher`, because Expo's client takes no abort signal.
+- **The day's limit is part of the answer.** `mail_ready()` said yes while the limit was used up, so a reset was promised and never sent. `can_mail(kind)` now counts what is sent and what waits against the limit, `queue_email()` is the one way into the outbox and takes callers one at a time, and `GET /auth/capabilities` answers for each account kind. The sender's own hourly limit and share are gone, because nothing is queued that it couldn't send.
+- **Signing out everywhere is one function**, `signOutEverywhere`. It always moves the start of valid sessions forward, also twice within a second, and deletes the refresh tokens. A replayed refresh token uses it too, so the access tokens end with it. Sign-in and refresh hold the account row `FOR NO KEY UPDATE` for that.
+- **What decides under the gate is held**: the offer or match, the email switch, the phone's token, the notice and the chat message are read `FOR SHARE`. The accounts alone didn't stop an offer from being withdrawn, or email from being switched off, while a message left.
 - **Match reminders go out.** Their query named a column that doesn't exist, so none ever did (BUG-158).
 
 ## Planning review

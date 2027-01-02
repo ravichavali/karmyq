@@ -1,7 +1,8 @@
 -- Sprint 164 PR A: email that gets you back in, and signing out everywhere.
 --
 -- Nothing here sends anything. auth-service and notification-service queue ids in notifications.email_outbox, and only
--- notification-service sends. notifications.mail_ready() is the one definition of "email works", for every service.
+-- notification-service sends. notifications.can_mail(kind) is the one answer to "can this be sent", for every service, and
+-- notifications.queue_email() the one way to queue a message.
 --
 -- Two addresses that differ only by case may already exist, so the index on lower(email) is not unique and nobody is
 -- merged or renamed. Existing members stay unconfirmed, keep their sessions and get no message.
@@ -61,6 +62,7 @@ CREATE TABLE IF NOT EXISTS notifications.mail_state (
   ready BOOLEAN NOT NULL DEFAULT FALSE,
   reason TEXT NOT NULL DEFAULT 'off',
   holder_pid INTEGER,
+  daily_limit INTEGER NOT NULL DEFAULT 0,
   checked_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -78,6 +80,39 @@ LANGUAGE sql STABLE AS $mail_ready$
       AND held.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
   )
 $mail_ready$;
+
+-- Can a message of this kind be sent, if it is queued now? Somebody must be sending, and the day's limit must have room
+-- for it behind everything that is sent or waiting. The last fifth is kept for resets, so nothing else can block one.
+CREATE OR REPLACE FUNCTION notifications.can_mail(wanted TEXT) RETURNS BOOLEAN
+LANGUAGE sql STABLE AS $can_mail$
+  SELECT notifications.mail_ready() AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE state IN ('queued', 'sending') OR sent_at > now() - interval '24 hours'
+  ) < (
+    SELECT CASE WHEN wanted = 'reset_password' THEN daily_limit ELSE floor(daily_limit * 0.8) END
+    FROM notifications.mail_state
+  )
+$can_mail$;
+
+-- Queue a message, and answer whether it is queued: everything that is queued can be sent. Callers take turns (164, 2), so
+-- two of them can't both take the last place. The account row comes before that turn, because others hold it while they
+-- wait for theirs. An account email has no subject, and one person gets at most three of a kind in an hour.
+CREATE OR REPLACE FUNCTION notifications.queue_email(for_user UUID, wanted TEXT, about UUID DEFAULT NULL) RETURNS BOOLEAN
+LANGUAGE plpgsql VOLATILE AS $queue_email$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = for_user FOR KEY SHARE;
+  IF NOT FOUND THEN RETURN FALSE; END IF;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail(wanted) THEN RETURN FALSE; END IF;
+  IF about IS NULL AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE user_id = for_user AND kind = wanted AND created_at > now() - interval '1 hour'
+  ) >= 3 THEN RETURN FALSE; END IF;
+  INSERT INTO notifications.email_outbox (user_id, kind, subject_id) VALUES (for_user, wanted, about)
+  ON CONFLICT (user_id, kind, subject_id) WHERE subject_id IS NOT NULL DO NOTHING;
+  RETURN FOUND;
+END
+$queue_email$;
 
 ALTER TABLE notifications.global_preferences
   ADD COLUMN IF NOT EXISTS email_off_key UUID NOT NULL DEFAULT gen_random_uuid();

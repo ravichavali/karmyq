@@ -11,7 +11,8 @@ const ready = { value: true };
 const mockQuery = jest.fn();
 const mockAnswer = async (sql: string, params: any[] = []) => {
   mockQuery(sql, params);
-  if (/mail_ready\(\) AS ready/.test(sql)) return { rows: [{ ready: mockReady() }] };
+  if (/can_mail\(\$1\) AS ready/.test(sql)) return { rows: [{ ready: mockReady() }] };
+  if (/queue_email/.test(sql)) return { rows: [{ queued: true }] };
   if (/SELECT email, email_confirmed_at IS NOT NULL/.test(sql)) return { rows: [{ email: 'me@people.local', confirmed: false, password_hash: 'x' }] };
   if (/sessions_valid_from/.test(sql)) return { rows: [{ valid_from: null }] };
   return { rows: [] };

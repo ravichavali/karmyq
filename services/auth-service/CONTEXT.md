@@ -14,7 +14,7 @@ Handles user authentication, registration, and JWT token management for the Karm
 
     | Route | Who | What |
     |---|---|---|
-    | `GET /auth/capabilities` | anyone | `{ email }`: whether an email can be sent right now |
+    | `GET /auth/capabilities` | anyone | `{ reset_password, confirm_email }`: whether each can be sent right now |
     | `POST /auth/password-reset/request` | anyone | 202 with the same words for every address; 503 `EMAIL_UNAVAILABLE` |
     | `POST /auth/password-reset/complete` | the link | sets the password and ends every session; 400 `LINK_INVALID` |
     | `POST /auth/email/confirm` | the link | confirms the address the link was sent to; 400 `LINK_INVALID` |
@@ -24,10 +24,10 @@ Handles user authentication, registration, and JWT token management for the Karm
 
   - **Tables.** `auth.account_tokens` holds the hash of each link, what it is for, and the address it was sent to.
     notification-service makes the token when it sends; this service only uses it up. `auth.users` gains `email_confirmed_at` and
-    `sessions_valid_from`. This service queues account emails in `notifications.email_outbox` by id and sends nothing itself.
+    `sessions_valid_from`. This service queues account emails by id, through `notifications.queue_email()`, and sends nothing itself.
   - **Sessions, `src/utils/session.ts`.** `issueSession` is the only place that starts a new issue time. Its callers hold the
     account row, so a sign-in can't cross a reset. `src/utils/refreshToken.ts` uses a refresh token once, in one statement; one
-    that comes back more than ten seconds later revokes the rest (ADR-052 amendment).
+    that comes back more than ten seconds later ends every session of the account (`signOutEverywhere`, ADR-052 amendment).
   - **Addresses** are compared without case or surrounding spaces (`COMPARED`, `src/db/accountEmail.ts`; indexed) at registration, sign-in and reset. Two old accounts whose addresses differ only by case
     both keep working.
   - Tests: `tests/regression/sprint-164-account-email-routes.test.ts`; root

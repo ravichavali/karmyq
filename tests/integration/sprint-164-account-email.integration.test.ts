@@ -41,7 +41,8 @@ const settings = (changes: Record<string, string> = {}) => () => readMailSetting
 const newLease = (changes?: Record<string, string>) => new MailLease({
   openMail: (given) => openMailConnection(given, { ca: mail.certificate }), readSettings: settings(changes),
 });
-const capability = async () => (await auth.get('/auth/capabilities')).body.data.email;
+const capabilities = async () => (await auth.get('/auth/capabilities')).body.data;
+const capability = async () => (await capabilities()).reset_password;
 
 const addressOf = (id: string) => `${id}@people.local`;
 async function person({ confirmed = true, name = 'Ada', email }: { confirmed?: boolean; name?: string; email?: string } = {}) {
@@ -324,10 +325,11 @@ describe('getting back in', () => {
     const id = await person();
     for (let i = 0; i < 5; i += 1) await askReset(addressOf(id)).expect(202);
     expect(await outbox(id)).toHaveLength(3);
-    await q("INSERT INTO notifications.email_outbox(user_id,kind) VALUES($1,'reset_password')", [id]); // queued some other way
     await sendDue(lease);
     expect(mailTo(id)).toHaveLength(3);
-    expect((await outbox(id)).map((row) => row.state).sort()).toEqual(['dropped', 'sent', 'sent', 'sent']);
+    await q("DELETE FROM notifications.email_outbox WHERE user_id=$1", [id]);
+    await Promise.all(Array.from({ length: 6 }, () => askReset(addressOf(id)).expect(202))); // all at the same moment
+    expect(await outbox(id)).toHaveLength(3);
   });
 
   it('never writes to a demo account or to an address that can receive nothing', async () => {
@@ -545,18 +547,44 @@ describe('sending', () => {
     expect(await outbox(offer)).toMatchObject([{ state: 'queued' }]);
   });
 
-  it("keeps a share of the day's limit for resets", async () => {
+  it("promises only what the day's limit has room for, and keeps a share of it for resets", async () => {
     await q('DELETE FROM notifications.email_outbox');
     await lease.stop();
     lease = newLease({ MAIL_DAILY_LIMIT: '5' });
     await lease.check();
-    const confirmations = await Promise.all(Array.from({ length: 5 }, () => queued('confirm_email', { confirmed: false })));
+    const queue = async (kind: string, id: string) =>
+      (await q('SELECT notifications.queue_email($1, $2) AS queued', [id, kind])).rows[0].queued;
+    const unconfirmed = await Promise.all(Array.from({ length: 6 }, () => person({ confirmed: false })));
+    expect((await Promise.all(unconfirmed.map((id) => queue('confirm_email', id)))).filter(Boolean)).toHaveLength(4); // 80 percent of five
+    expect(await capabilities()).toEqual({ reset_password: true, confirm_email: false });
+    await auth.post('/auth/email/resend').set('Authorization', bearer(unconfirmed[0])).expect(503);
+
+    // Everyone asks for the last place at the same moment: one gets it, and the next is told that there is none.
+    const locked = await Promise.all(Array.from({ length: 4 }, () => person()));
+    expect((await Promise.all(locked.map((id) => queue('reset_password', id)))).filter(Boolean)).toHaveLength(1);
+    expect(await capabilities()).toEqual({ reset_password: false, confirm_email: false });
+    await askReset(addressOf(locked[0])).expect(503);
+
     await sendDue(lease);
-    expect(mail.received).toHaveLength(4); // 80 percent of five
-    const [reset, late] = [await queued(), await queued()];
-    await sendDue(lease);
-    expect([mailTo(reset).length, mailTo(late).length].sort()).toEqual([0, 1]); // the fifth, and then the day is full
-    expect((await Promise.all(confirmations.map(outbox))).flat().filter((row) => row.state === 'queued')).toHaveLength(1);
+    expect(mail.received).toHaveLength(5); // what was promised was sent
+    expect((await q("SELECT 1 FROM notifications.email_outbox WHERE state <> 'sent'")).rows).toEqual([]);
+    await q("UPDATE notifications.email_outbox SET sent_at = sent_at - interval '25 hours'");
+    expect(await capabilities()).toEqual({ reset_password: true, confirm_email: true });
+  });
+
+  it('someone who corrects an address while a notice for them is stored: both finish', async () => {
+    const [asker, helper] = [await person({ confirmed: true }), await person()];
+    const { match } = await exchange(asker, helper);
+    const late = crossing(pool, async (client) => { // as PUT /auth/email does it: the account row, then the queue
+      await client.query('SELECT 1 FROM auth.users WHERE id=$1 FOR UPDATE', [asker]);
+    }, () => queueActivityEmail(q, asker, 'offer_received', match), {
+      meanwhile: async () => {
+        const { rows } = await q("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND classid=164 AND objid=2 AND granted");
+        expect(rows).toEqual([]); // whoever waits for the account doesn't hold up the queue
+      },
+    });
+    await late;
+    expect(await outbox(asker)).toHaveLength(1);
   });
 });
 
@@ -606,6 +634,29 @@ describe('the delivery gate', () => {
     }
     expect(mailTo(id)).toHaveLength(4);
     for (const { raw } of mailTo(id)) expect(raw).not.toMatch(/^RSET/m);
+  });
+
+  it('an offer that is withdrawn waits for the email about it, and none leaves after it', async () => {
+    const [asker, helper] = [await person(), await person()];
+    const { match } = await exchange(asker, helper);
+    await queueActivityEmail(q, asker, 'offer_received', match);
+    mail.answer = (command) => (command === 'DATA_END' ? 'hang' : undefined);
+    const sending = sendDue(lease);
+    await until(() => mail.named.length === 1);
+    const order: string[] = [];
+    const withdrawn = q("UPDATE requests.matches SET status='rejected' WHERE id=$1", [match]).then(() => order.push(`withdrawn, ${mailTo(asker).length} sent`));
+    await until(waiting);
+    expect(order).toEqual([]);
+    mail.answer = () => undefined;
+    mail.letGo();
+    await Promise.all([sending, withdrawn]);
+    expect(order).toEqual(['withdrawn, 1 sent']);
+
+    const second = await exchange(asker, helper);
+    await queueActivityEmail(q, asker, 'offer_received', second.match);
+    await crossing(pool, (client) => client.query("UPDATE requests.matches SET status='rejected' WHERE id=$1", [second.match]), () => sendDue(lease));
+    expect(mailTo(asker)).toHaveLength(1);
+    expect((await outbox(asker)).map((row) => row.last_error)).toContain('no_longer_true');
   });
 
   it('a press of the off link waits for an email that is leaving, and none leaves after it', async () => {

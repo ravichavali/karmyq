@@ -22,7 +22,11 @@ export interface Delivery<Facts> {
   recipient: string;
   /** The person the message names or comes from. `null` says that it names nobody, and is never a default. */
   actor: string | null;
-  /** Read, under the locks, what the message needs. Undefined means that it no longer holds, and nothing is sent. */
+  /**
+   * Read, under the locks, what the message needs. Undefined means that it no longer holds, and nothing is sent. A row
+   * whose change must stop the message, such as an offer or a switch, is read `FOR SHARE`, or it can change before the
+   * message leaves.
+   */
   load: (q: Query) => Promise<Facts | undefined>;
 }
 

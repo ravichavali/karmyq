@@ -4,12 +4,6 @@ import type { TxQuery } from '../utils/session';
 
 export type AccountEmailKind = 'confirm_email' | 'reset_password';
 
-/**
- * At most this many of one kind for one person in an hour, to whatever address. A reset reaches it quietly, because saying
- * so would tell a stranger something. Members are told about their own confirmation link.
- */
-const PER_HOUR = 3;
-
 const db: TxQuery = query;
 
 /** An address as it is compared: in any case, and without the spaces that an old phone sign-up may have stored. Indexed. */
@@ -30,29 +24,31 @@ export async function findAccountByAddress(typed: string) {
   return rows.find((row: any) => row.email === typed) ?? rows.find((row: any) => row.email === address) ?? (rows.length === 1 ? rows[0] : undefined);
 }
 
-/** notifications.mail_ready() is the only answer to "does email work". auth-service holds no mail setting to guess from. */
-export async function mailReady(): Promise<boolean> {
-  return (await db('SELECT notifications.mail_ready() AS ready')).rows[0].ready;
+/** Can this kind be sent now? notifications.can_mail() is the only answer; auth-service holds no mail setting to guess from. */
+export async function canMail(kind: AccountEmailKind): Promise<boolean> {
+  return (await db('SELECT notifications.can_mail($1) AS ready', [kind])).rows[0].ready;
 }
 
-// Whoever `who` picks gets a row, if email works and they haven't had their share. One statement, so nothing is queued
-// for a sender that has just stopped, and a request does the same work whether or not it finds anyone.
-const queueWhere = (who: string) => `
-  INSERT INTO notifications.email_outbox (user_id, kind)
-  SELECT account.id, $1 FROM auth.users AS account
-  WHERE ${who} AND notifications.mail_ready()
-    AND (SELECT count(*) FROM notifications.email_outbox AS earlier
-         WHERE earlier.user_id = account.id AND earlier.kind = $1
-           AND earlier.created_at > now() - interval '1 hour') < ${PER_HOUR}`;
-
-/** Queue a message for one account, and say whether one was. The caller may be inside the transaction that makes it. */
+/**
+ * Queue a message for one account, and say whether one was: notifications.queue_email() holds the limits. The caller may
+ * be inside the transaction that makes the account, and queues last, because callers take turns until they commit.
+ */
 export async function queueAccountEmail(q: TxQuery, kind: AccountEmailKind, userId: string): Promise<boolean> {
-  return (await q(`${queueWhere('account.id = $2')} RETURNING id`, [kind, userId])).rows.length > 0;
+  return (await q('SELECT notifications.queue_email($1, $2) AS queued', [userId, kind])).rows[0].queued;
 }
 
-/** One message for each account that has this address in any case, sent to the spelling that the account holds. */
+/**
+ * One message for each account that has this address in any case, sent to the spelling that the account holds. Nobody is
+ * told when one had its three within the hour, because that would tell a stranger something. Every account is held before
+ * the first is queued.
+ */
 export async function queueReset(typed: string): Promise<void> {
   const address = typed.trim();
-  await db(queueWhere('lower(btrim(account.email)) = lower($2) AND NOT $3::boolean'),
-    ['reset_password', address, neverWriteTo(address)]);
+  await db(
+    `SELECT notifications.queue_email(found.id, 'reset_password')
+     FROM unnest((SELECT array_agg(held.id) FROM (
+       SELECT id FROM auth.users WHERE ${COMPARED} = lower($1) AND NOT $2::boolean ORDER BY id FOR KEY SHARE
+     ) AS held)) AS found(id)`,
+    [address, neverWriteTo(address)]
+  );
 }

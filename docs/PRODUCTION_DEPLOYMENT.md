@@ -230,7 +230,8 @@ and every page that would offer one says that it can't.
    ```
 
    The connection is always encrypted: from the first byte on port 465, and by a required upgrade on any other port. Set
-   `MAIL_DAILY_LIMIT` at or below what your plan allows in 24 hours. The last fifth of it is kept for password resets.
+   `MAIL_DAILY_LIMIT` at or below what your plan allows in 24 hours. The last fifth of it is kept for password resets. When it is used
+   up, pages say that email can't be sent right now, and no email about an offer is queued.
 3. Deploy, or start that one service again with the new settings:
 
    ```bash
@@ -242,7 +243,7 @@ and every page that would offer one says that it can't.
 
 ```bash
 curl -s http://localhost:3005/health        # "mail":"ok" means that email can be sent right now
-curl -s http://localhost:3001/auth/capabilities
+curl -s http://localhost:3001/auth/capabilities   # which account emails can be sent: also false when the day's limit is used up
 ```
 
 | `mail` | What it means |
@@ -270,15 +271,20 @@ SELECT ready, reason, checked_at FROM notifications.mail_state;
 | `address_refused`, `address_deferred` | That one address didn't accept it, for good or for now |
 | `address_forbidden` | A policy forbids that address. Three people in a row, and email counts as not working |
 | `too_old` | It waited too long to be worth sending: 30 minutes for an account email, a day for the others |
-| `had_enough` | More than three of one account email to one person in an hour |
 | `no_longer_true`, `account_gone` | The offer, the request or the account changed before it was sent |
 | `already_confirmed`, `not_confirmed`, `switched_off` | The member's address or choice makes the email pointless or unwanted |
 | `never_written_to` | A demo or test address, which never gets an email |
 
 ### Turn it off
 
-Set `MAIL_ENABLED=false` and start the service again, as in step 3. Pages stop offering email at once. Nothing that was queued is
-sent later: it is too old by then. Members who have no address confirmed can use Karmyq as before.
+Set `MAIL_ENABLED=false` and start the service again, as in step 3. Pages stop offering email at once. Members who have no address confirmed can use Karmyq as before.
+
+What was waiting stays in the table. If you turn email on again, it is sent unless it is too old by then: 30 minutes for an account
+email, a day for one about an offer. To make sure that none of it is ever sent, run this while email is off:
+
+```sql
+UPDATE notifications.email_outbox SET state = 'dropped', last_error = 'stopped_by_hand' WHERE state IN ('queued', 'sending');
+```
 
 ---
 

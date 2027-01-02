@@ -343,7 +343,7 @@
   },
   {
     "file": "services/notification-service/src/email/messages.ts",
-    "hash": "549ea51a319872fbf1b6da66b82c1e6f6295c5c8113e463e89a0f0a9a60a1a92",
+    "hash": "f418078038676eff3a6c4eaa349e27d1441e8c5ec633743cc2c78cea0edba62a",
     "reason": "Email to one of the two parties of the match or provider offer that its outbox row names. A directed ask is called a private ask in the message, never by its title (tests/integration/sprint-164-account-email.integration.test.ts).",
     "label": "email: the exchange it is about"
   }

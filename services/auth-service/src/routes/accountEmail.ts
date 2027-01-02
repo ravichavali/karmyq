@@ -6,10 +6,10 @@ import {
 } from '@karmyq/shared/middleware';
 import { HTTP_STATUS, sendError, sendInternalError, sendSuccess, sendValidationError } from '@karmyq/shared/utils/response';
 import { query, withTransaction } from '../database/db';
-import { COMPARED, mailReady, queueAccountEmail, queueReset, withAddressLock } from '../db/accountEmail';
+import { canMail, COMPARED, queueAccountEmail, queueReset, withAddressLock } from '../db/accountEmail';
 import { useAccountToken } from '../db/accountTokens';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '../utils/password';
-import type { TxQuery } from '../utils/session';
+import { signOutEverywhere, type TxQuery } from '../utils/session';
 
 /**
  * Getting back in, and confirming an address (Sprint 164). index.ts mounts this router ahead of the sign-in routes: their
@@ -43,16 +43,17 @@ const unavailable = (res: Response, meta: object) =>
 const invalidLink = (res: Response, meta: object) =>
   sendError(res, 'LINK_INVALID', 'This link has expired or was already used', HTTP_STATUS.BAD_REQUEST, undefined, meta);
 
-// GET /auth/capabilities - what this installation can do, for pages shown before sign-in
+// GET /auth/capabilities - which account emails can be sent right now, for pages shown before sign-in
 router.get('/capabilities', readLimit, answer('Reading capabilities', async (_req, res, meta) => {
-  sendSuccess(res, { email: await mailReady() }, HTTP_STATUS.OK, meta);
+  const [reset_password, confirm_email] = await Promise.all([canMail('reset_password'), canMail('confirm_email')]);
+  sendSuccess(res, { reset_password, confirm_email }, HTTP_STATUS.OK, meta);
 }));
 
 // POST /auth/password-reset/request - the same answer for every address, whether or not it has an account
 router.post('/password-reset/request', linkLimit, answer('Password reset request', async (req, res, meta) => {
   const address = text(req.body.email).trim();
   if (!address) return sendValidationError(res, 'Email is required', undefined, meta);
-  if (!(await mailReady())) return unavailable(res, meta);
+  if (!(await canMail('reset_password'))) return unavailable(res, meta);
   await queueReset(address);
   return sendSuccess(res, { message: 'If that address has an account, a link is on its way.' }, 202, meta);
 }));
@@ -70,18 +71,15 @@ router.post('/password-reset/complete', linkLimit, answer('Password reset', asyn
   const userId = await withTransaction(async (q) => {
     const link = await useAccountToken(q, 'reset_password', token);
     if (!link) return undefined;
-    // Issue times have whole seconds, so the new beginning is the start of the next one. The link reached the address it
-    // was sent to, which confirms it, as long as it is still the account's.
+    // The link reached the address it was sent to, which confirms it, as long as it is still the account's.
     await q(
       `UPDATE auth.users SET password_hash = $2,
-         sessions_valid_from = date_trunc('second', clock_timestamp()) + interval '1 second',
          email_confirmed_at = CASE WHEN $3 THEN COALESCE(email_confirmed_at, now()) ELSE email_confirmed_at END,
          updated_at = now()
        WHERE id = $1`,
       [link.userId, passwordHash, link.sentTo === link.currentEmail]
     );
-    await q('UPDATE auth.refresh_tokens SET revoked = TRUE WHERE user_id = $1 AND NOT revoked', [link.userId]);
-    await q('DELETE FROM auth.sessions WHERE user_id = $1', [link.userId]);
+    await signOutEverywhere(q, link.userId);
     return link.userId;
   });
   if (!userId) return invalidLink(res, meta);
@@ -116,7 +114,7 @@ router.get('/email', authMiddleware, readLimit, answer('Reading the address', as
 
 // POST /auth/email/resend - send the caller a new confirmation link
 router.post('/email/resend', authMiddleware, changeLimit, answer('Resending the confirmation', async (req, res, meta) => {
-  if (!(await mailReady())) return unavailable(res, meta);
+  if (!(await canMail('confirm_email'))) return unavailable(res, meta);
   const { confirmed } = await readOwnAddress(query, req.user.userId);
   const queued = !confirmed && await queueAccountEmail(query, 'confirm_email', req.user.userId);
   return sendSuccess(res, { queued }, 202, meta);

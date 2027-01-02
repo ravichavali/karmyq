@@ -23,13 +23,24 @@ const LINKS = {
   reset_password: { page: 'reset-password', lasts: '1 hour' },
 } as const;
 
-/** The exchange that an activity message is about: an ordinary match, or a provider's offer. */
-const SUBJECT = `
-  SELECT ask.id AS ask_id, ask.title, ask.is_directed, ask.requester_id, found.helper_id, found.status
-  FROM (SELECT request_id, responder_id AS helper_id, status FROM requests.matches WHERE id = $1
-        UNION ALL
-        SELECT request_id, provider_user_id, status FROM provider.offers WHERE id = $1) AS found
-  JOIN requests.help_requests AS ask ON ask.id = found.request_id`;
+interface Exchange { ask_id: string; title: string; is_directed: boolean; requester_id: string; helper_id: string; status: string }
+
+/**
+ * The exchange that an activity message is about: an ordinary match, or a provider's offer. With `hold`, its state can't
+ * change until the transaction ends: withdrawing an offer then waits for the message that is leaving, or comes first.
+ */
+async function exchangeOf(q: Query, id: string | null, hold = ''): Promise<Exchange | undefined> {
+  for (const [table, helper] of [['requests.matches', 'responder_id'], ['provider.offers', 'provider_user_id']]) {
+    const { rows } = await q(
+      `SELECT ask.id AS ask_id, ask.title, ask.is_directed, ask.requester_id, found.${helper} AS helper_id, found.status
+       FROM ${table} AS found JOIN requests.help_requests AS ask ON ask.id = found.request_id
+       WHERE found.id = $1 ${hold && 'FOR SHARE OF found'}`,
+      [id]
+    );
+    if (rows.length) return rows[0];
+  }
+  return undefined;
+}
 /** The states in which each message is still true. */
 const STILL_TRUE: Record<ActivityKind, readonly string[]> = {
   offer_received: ['proposed', 'pending'],
@@ -39,7 +50,7 @@ const STILL_TRUE: Record<ActivityKind, readonly string[]> = {
 /** The other person of the exchange, who the message will name. Null for account email, or when the exchange is gone. */
 export async function personNamed(q: Query, row: OutboxRow): Promise<string | null> {
   if (!isActivity(row.kind)) return null;
-  const { rows: [subject] } = await q(SUBJECT, [row.subject_id]);
+  const subject = await exchangeOf(q, row.subject_id);
   if (!subject) return null;
   return subject.requester_id === row.user_id ? subject.helper_id : subject.requester_id;
 }
@@ -96,7 +107,7 @@ async function activityMessage(
   if (!account.email_confirmed_at) throw new Dropped('not_confirmed');
   const offKey = await holdSwitches(q, row.user_id);
   if (!(await allowsActivityEmail(q, row.user_id, row.kind))) throw new Dropped('switched_off');
-  const { rows: [subject] } = await q(SUBJECT, [row.subject_id]);
+  const subject = await exchangeOf(q, row.subject_id, 'hold');
   if (!subject || !STILL_TRUE[row.kind].includes(subject.status)) throw new Dropped('no_longer_true');
 
   const mine = subject.requester_id === row.user_id;

@@ -82,6 +82,17 @@ describe('a reset crosses', () => {
     expect((await q('SELECT 1 FROM auth.refresh_tokens WHERE user_id=$1 AND NOT revoked', [id])).rows).toEqual([]);
   });
 
+  it('a session that began after the last reset, within the same second: the next reset ends it too', async () => {
+    const id = await person();
+    // The clock hasn't reached the start that the last reset set, so the sign-in takes that start for its own.
+    await q("UPDATE auth.users SET sessions_valid_from = date_trunc('second', now()) + interval '20 seconds' WHERE id=$1", [id]);
+    const { token } = (await signIn(id)).body.data;
+    expect(await works(token)).toBe(true);
+    expect((await reset(await resetLink(id))).status).toBe(200);
+    expect(await works(token)).toBe(false);
+    expect(await works((await signIn(id, NEW_PASSWORD)).body.data.token)).toBe(true);
+  });
+
   it('a second press of the same link: one sets the password, the other is told that the link is used', async () => {
     const id = await person();
     const link = await resetLink(id);
@@ -118,8 +129,8 @@ describe('sign-up', () => {
     const sender = await pool.connect();
     try {
       await sender.query('SELECT pg_advisory_lock(164, 1)');
-      await sender.query(`INSERT INTO notifications.mail_state(ready,reason,holder_pid) VALUES(TRUE,'ok',pg_backend_pid())
-        ON CONFLICT (singleton) DO UPDATE SET ready=TRUE, holder_pid=pg_backend_pid()`);
+      await sender.query(`INSERT INTO notifications.mail_state(ready,reason,holder_pid,daily_limit) VALUES(TRUE,'ok',pg_backend_pid(),200)
+        ON CONFLICT (singleton) DO UPDATE SET ready=TRUE, holder_pid=pg_backend_pid(), daily_limit=200`);
       await run();
     } finally {
       sender.release(true);
@@ -203,7 +214,35 @@ describe('a refresh token is used once', () => {
     const { refreshToken } = (await signIn(id)).body.data;
     const next = (await refresh(refreshToken)).body.data;
     await q("UPDATE auth.refresh_tokens SET used_at = used_at - interval '11 seconds' WHERE token_hash=$1", [sha256(refreshToken)]);
+    expect(await works(next.token)).toBe(true);
     expect((await refresh(refreshToken)).status).toBe(401);
     expect((await refresh(next.refreshToken)).status).toBe(401);
+    expect(await works(next.token)).toBe(false);
+    expect((await q('SELECT 1 FROM auth.sessions WHERE user_id=$1', [id])).rows).toEqual([]);
+
+    // The same copy can't be used to sign the person out again and again.
+    const fresh = (await signIn(id)).body.data;
+    expect((await refresh(refreshToken)).status).toBe(401);
+    expect(await works(fresh.token)).toBe(true);
+    expect((await refresh(fresh.refreshToken)).status).toBe(200);
+  });
+
+  it('two copies that come back at the same moment: both are refused, and neither trips over the other', async () => {
+    const id = await person();
+    const { refreshToken } = (await signIn(id)).body.data;
+    await refresh(refreshToken);
+    await q("UPDATE auth.refresh_tokens SET used_at = used_at - interval '11 seconds' WHERE token_hash=$1", [sha256(refreshToken)]);
+    const all = await Promise.all(Array.from({ length: 4 }, () => refresh(refreshToken)));
+    expect(all.map(({ status }) => status)).toEqual([401, 401, 401, 401]);
+  });
+
+  it('one that had expired says nothing: a phone restored from a backup signs nobody out', async () => {
+    const id = await person();
+    const { refreshToken } = (await signIn(id)).body.data;
+    const next = (await refresh(refreshToken)).body.data;
+    await q("UPDATE auth.refresh_tokens SET used_at = used_at - interval '8 days', expires_at = now() - interval '1 day' WHERE token_hash=$1", [sha256(refreshToken)]);
+    expect((await refresh(refreshToken)).status).toBe(401);
+    expect(await works(next.token)).toBe(true);
+    expect((await refresh(next.refreshToken)).status).toBe(200);
   });
 });

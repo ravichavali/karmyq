@@ -508,6 +508,22 @@ END;
 $$;
 
 --
+-- Name: can_mail(text); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.can_mail(wanted text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT notifications.mail_ready() AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE state IN ('queued', 'sending') OR sent_at > now() - interval '24 hours'
+  ) < (
+    SELECT CASE WHEN wanted = 'reset_password' THEN daily_limit ELSE floor(daily_limit * 0.8) END
+    FROM notifications.mail_state
+  )
+$$;
+
+--
 -- Name: mail_ready(); Type: FUNCTION; Schema: notifications; Owner: -
 --
 
@@ -523,6 +539,28 @@ CREATE FUNCTION notifications.mail_ready() RETURNS boolean
       AND held.classid = 164 AND held.objid = 1 AND held.objsubid = 2
       AND held.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
   )
+$$;
+
+--
+-- Name: queue_email(uuid, text, uuid); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.queue_email(for_user uuid, wanted text, about uuid DEFAULT NULL::uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = for_user FOR KEY SHARE;
+  IF NOT FOUND THEN RETURN FALSE; END IF;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail(wanted) THEN RETURN FALSE; END IF;
+  IF about IS NULL AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE user_id = for_user AND kind = wanted AND created_at > now() - interval '1 hour'
+  ) >= 3 THEN RETURN FALSE; END IF;
+  INSERT INTO notifications.email_outbox (user_id, kind, subject_id) VALUES (for_user, wanted, about)
+  ON CONFLICT (user_id, kind, subject_id) WHERE subject_id IS NOT NULL DO NOTHING;
+  RETURN FOUND;
+END
 $$;
 
 --
@@ -2293,6 +2331,7 @@ CREATE TABLE notifications.mail_state (
     ready boolean DEFAULT false NOT NULL,
     reason text DEFAULT 'off'::text NOT NULL,
     holder_pid integer,
+    daily_limit integer DEFAULT 0 NOT NULL,
     checked_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT mail_state_one_row CHECK (singleton)
 );

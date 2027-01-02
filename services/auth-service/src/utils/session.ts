@@ -13,14 +13,34 @@ export interface IssuedSession {
   communities: JWTPayload['communities'];
 }
 
-/** The account row, held until the transaction ends, so a reset waits for this sign-in or this sign-in sees the reset. */
+/**
+ * The account row, held until the transaction ends, so a reset waits for this sign-in or this sign-in sees the reset. Held
+ * for a change, because a refresh may find that it has to sign the account out. A delivery doesn't wait for it.
+ */
 export async function lockAccountForSession(q: TxQuery, userId: string) {
   const { rows } = await q(
     `SELECT id, email, name, password_hash, created_at, extract(epoch FROM sessions_valid_from)::float8 AS valid_from
-     FROM auth.users WHERE id = $1 FOR SHARE`,
+     FROM auth.users WHERE id = $1 FOR NO KEY UPDATE`,
     [userId]
   );
   return rows[0];
+}
+
+/**
+ * End every session of an account, in every service, for a caller that holds its row (Sprint 164). Issue times have whole
+ * seconds, so the new beginning is the start of the next one, and always later than the one before: a session that began
+ * after the last reset ends too, within the same second as well. The refresh tokens are deleted, not marked, so that a
+ * copy of one that comes back after this ends nothing more.
+ */
+export async function signOutEverywhere(q: TxQuery, userId: string): Promise<void> {
+  await q(
+    `UPDATE auth.users SET updated_at = now(),
+       sessions_valid_from = GREATEST(date_trunc('second', clock_timestamp()), sessions_valid_from) + interval '1 second'
+     WHERE id = $1`,
+    [userId]
+  );
+  await q('DELETE FROM auth.refresh_tokens WHERE user_id = $1', [userId]);
+  await q('DELETE FROM auth.sessions WHERE user_id = $1', [userId]);
 }
 
 /**

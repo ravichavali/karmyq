@@ -8,8 +8,8 @@ export function hasAddressToConfirm(): Promise<boolean> {
   const generation = getAuthSessionGeneration()
   if (asked?.generation !== generation) {
     const answer = (async () => {
-      const { data: { email } } = await accountService.capabilities()
-      return email && !(await accountService.getEmail()).data.confirmed
+      const { data: { confirm_email } } = await accountService.capabilities()
+      return confirm_email && !(await accountService.getEmail()).data.confirmed
     })()
     asked = { generation, answer }
     answer.catch(() => { asked = undefined })

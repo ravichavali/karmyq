@@ -80,6 +80,6 @@ Close all identified vulnerabilities in one sprint using targeted fixes at the e
 ### Amendment (Sprint 164, 2027-01-02): rotation under a lock
 
 - A refresh token is now marked as used in the same statement that checks it, inside a transaction that holds the account row. Two refreshes with one token can no longer both succeed.
-- The replay rule above could not take effect before: a used token is also marked revoked, and the lookup left revoked tokens out. It works now. A used token that comes back within ten seconds is refused and revokes nothing, because two tabs can send the same one at the same moment. The web app's tabs take turns to refresh.
+- The replay rule above could not take effect before: a used token is also marked revoked, and the lookup left revoked tokens out. It works now, and it ends the access tokens as well. A used token that comes back within ten seconds is refused and revokes nothing, because two tabs can send the same one at the same moment. The web app's tabs take turns to refresh.
 - Lifetimes are unchanged. Membership tokens from community-service no longer start a seven-day life of their own: they copy the times of the token they are made from.
 - Access tokens from before `auth.users.sessions_valid_from` are refused in every service. See [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md).

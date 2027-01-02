@@ -8,18 +8,21 @@ export function cuttableDispatcher(signal: AbortSignal) {
   return {
     dispatch(options: unknown, handler: any): boolean {
       if (signal.aborted) throw signal.reason;
-      const cut = (abort: (reason: unknown) => void) =>
-        signal.addEventListener('abort', () => abort(signal.reason), { once: true });
+      // Connecting may take longer than the gate waits. The handle then arrives after the abort, which isn't said twice.
+      const cut = (abort: (reason: unknown) => void) => {
+        if (signal.aborted) abort(signal.reason);
+        else signal.addEventListener('abort', () => abort(signal.reason), { once: true });
+      };
       // undici hands the handler a way to stop its request: `onConnect(abort)`, or `onRequestStart(controller)` since v7.
       return undici.dispatch(options, new Proxy(handler, {
         get(target, name) {
           const method = target[name];
           if (typeof method !== 'function') return method;
-          if (name === 'onConnect') return (abort: any, ...rest: any[]) => { cut(abort); return method.call(target, abort, ...rest); };
+          if (name === 'onConnect') return (abort: any, ...rest: any[]) => { method.call(target, abort, ...rest); cut(abort); };
           if (name === 'onRequestStart') {
             return (controller: any, ...rest: any[]) => {
+              method.call(target, controller, ...rest);
               cut((reason) => controller.abort(reason));
-              return method.call(target, controller, ...rest);
             };
           }
           return method.bind(target);

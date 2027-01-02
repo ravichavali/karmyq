@@ -9,7 +9,7 @@ import { getErrorMessage } from '@/lib/errors'
 import { getAuthSessionGeneration, readStoredUser, SIGN_IN_CHANGED } from '@/lib/session'
 
 /** The sender stops at three in an hour, so that nobody's mailbox can be filled from here. */
-const ENOUGH_LINKS = 'You have asked for several links within the hour, so no new one was sent. Please try again in an hour.'
+const NO_LINK = 'No new link was sent: you asked for several within the hour, or Karmyq has sent all it can for now. Please try again later.'
 
 interface Account { email: string; confirmed: boolean; canSend: boolean; wantsEmail: boolean }
 
@@ -40,7 +40,7 @@ export default function AccountSettings() {
       accountService.getEmail(), accountService.capabilities(), notificationService.getPreferences(readStoredUser()!.id),
     ])
     return () => setAccount({
-      ...own.data, canSend: can.data.email, wantsEmail: wants.data.global?.email_enabled ?? true,
+      ...own.data, canSend: can.data.confirm_email, wantsEmail: wants.data.global?.email_enabled ?? true,
     })
   }
 
@@ -68,7 +68,7 @@ export default function AccountSettings() {
 
   const resend = () => run('The link could not be sent. Please try again.', async () => {
     const { data } = await accountService.resendConfirmation()
-    return () => setSaid(data.queued ? `A link is on its way to ${account!.email}.` : ENOUGH_LINKS)
+    return () => setSaid(data.queued ? `A link is on its way to ${account!.email}.` : NO_LINK)
   })
   const correct = (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,7 +82,7 @@ export default function AccountSettings() {
         setCorrecting(false)
         setAddress('')
         setPassword('')
-        setSaid(`Your address is now ${now.email}. ${queued ? 'A link to confirm it is on its way.' : account!.canSend ? ENOUGH_LINKS : ''}`.trim())
+        setSaid(`Your address is now ${now.email}. ${queued ? 'A link to confirm it is on its way.' : account!.canSend ? NO_LINK : ''}`.trim())
       }
     })
   }
@@ -109,7 +109,7 @@ export default function AccountSettings() {
                   <p className="text-sm text-text-muted">
                     {account.canSend
                       ? 'Confirm it so you can get back in if you forget your password.'
-                      : "Karmyq can't send email yet, so you can confirm it later."}
+                      : "Karmyq can't send email right now, so you can confirm it later."}
                   </p>
                   <div className="flex flex-wrap gap-3">
                     {account.canSend && <button type="button" className="btn-primary" disabled={busy} onClick={resend}>Send me the link</button>}
@@ -142,7 +142,7 @@ export default function AccountSettings() {
                 <span>Email me when someone offers to help me, or when an offer is accepted</span>
               </label>
               <p className="text-sm text-text-muted">
-                {!account.canSend ? "Karmyq can't send email yet. Your choice is kept for when it can."
+                {!account.canSend ? "Karmyq can't send email right now. Your choice is kept for when it can."
                   : account.confirmed ? 'You see these in the app either way.'
                     : 'These start once your address is confirmed. You see them in the app either way.'}
               </p>

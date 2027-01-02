@@ -23,7 +23,7 @@ export interface Push {
   title: string;
   body: string;
   data?: Record<string, unknown>;
-  /** Is what it says still true? Asked under the gate's locks. */
+  /** Is what it says still true? Asked under the gate's locks; it must hold the row that it reads (`FOR SHARE`). */
   stillTrue?: (q: Query) => Promise<boolean>;
 }
 
@@ -36,7 +36,8 @@ export async function sendPush({ recipient, actor, title, body, data, stillTrue 
     actor,
     load: async (q) => {
       if (stillTrue && !(await stillTrue(q))) return undefined;
-      const { rows } = await q('SELECT expo_push_token FROM auth.device_push_tokens WHERE user_id = $1', [recipient]);
+      // Held like the rest: a phone that signs out, or changes hands, waits for a push that is leaving.
+      const { rows } = await q('SELECT expo_push_token FROM auth.device_push_tokens WHERE user_id = $1 FOR SHARE', [recipient]);
       const tokens = rows.map((row: { expo_push_token: string }) => row.expo_push_token).filter((token) => Expo.isExpoPushToken(token));
       return tokens.length ? tokens : undefined;
     },

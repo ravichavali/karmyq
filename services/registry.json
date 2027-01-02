@@ -57,17 +57,17 @@
           {
             "method": "POST",
             "path": "/auth/refresh",
-            "description": "Issue new access token using refresh token (ADR-052). Each refresh token works once; one that comes back more than ten seconds later revokes the rest (Sprint 164)."
+            "description": "Issue new access token using refresh token (ADR-052). Each refresh token works once; one that comes back more than ten seconds later ends every session of the account (Sprint 164)."
           },
           {
             "method": "GET",
             "path": "/auth/capabilities",
-            "description": "Public. { email: boolean }: whether an email can be sent right now, from notifications.mail_ready() (Sprint 164, ADR-115)."
+            "description": "Public. { reset_password, confirm_email }: whether each account email can be sent right now, from notifications.can_mail() (Sprint 164, ADR-115)."
           },
           {
             "method": "POST",
             "path": "/auth/password-reset/request",
-            "description": "Public. 202 with the same answer for every address; 503 EMAIL_UNAVAILABLE when email is off."
+            "description": "Public. 202 with the same answer for every address; 503 EMAIL_UNAVAILABLE when a reset can't be sent now."
           },
           {
             "method": "POST",

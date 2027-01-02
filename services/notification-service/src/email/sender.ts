@@ -3,7 +3,7 @@ import pool, { query } from '../database/db';
 import { MailFailure } from './connection';
 import { MailHealth, MailLease } from './lease';
 import { composeEmail, Dropped, isActivity, loadMessage, OutboxRow, personNamed } from './messages';
-import { claimNext, finish, hadEnough, Outcome, tidy } from './outbox';
+import { claimNext, finish, Outcome, tidy } from './outbox';
 
 const LOOK_EVERY_MS = 5_000;
 const TIDY_EVERY_MS = 60_000;
@@ -26,7 +26,6 @@ function endsThePromise(row: OutboxRow, { about, code }: MailFailure): boolean {
 async function sendOne(lease: MailLease, row: OutboxRow): Promise<Outcome> {
   const held = lease.current;
   if (!held) return { state: 'queued', code: 'not_sender' };
-  if (!isActivity(row.kind) && await hadEnough(query, row)) return { state: 'dropped', code: 'had_enough' };
 
   let dropped = 'account_gone';
   try {

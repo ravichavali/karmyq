@@ -9,15 +9,18 @@
 - **Sending.** `src/email/` holds it all. `settings.ts` reads the mail settings (only this file does), `connection.ts` speaks
   SMTP with `nodemailer` and turns failures into our own codes, `lease.ts` decides whether email works, `outbox.ts` claims and
   finishes rows, `messages.ts` writes the four emails, and `sender.ts` runs a pass every five seconds. `notifications.mail_ready()`
-  is true only while the lease holds its advisory lock. `/health` answers `mail`: `off`, `incomplete`, `failing` or `ok`.
+  is true only while the lease holds its advisory lock. `notifications.can_mail(kind)` also asks whether `MAIL_DAILY_LIMIT` has room
+  behind everything that is sent or waiting, and `notifications.queue_email()` is the only way into the outbox, one caller at a time. `/health` answers `mail`: `off`, `incomplete`, `failing` or `ok`.
   What a refusal is about decides what it ends (`readFailure`, `endsThePromise`): one address, one text, or the service. The
   connection has one conversation at a time, so a lease check never lands in a message.
   Operator's page: `docs/PRODUCTION_DEPLOYMENT.md`, "Email".
-- **Switches.** `src/services/preferences.ts` is the one reader. A general switch that is off can't be turned on by a setting
-  for one event. Email is TRUE by default. `POST /notifications/email-off` turns email off with the key from an email, no sign-in.
+- **Switches.** `src/services/preferences.ts` is the one reader. For email, a general switch that is off can't be turned on by a
+  setting for one event. For in-app notices a setting for one event replaces the general one. **Nothing reads the push switch**
+  (BUG-160). Email is TRUE by default. `POST /notifications/email-off` turns email off with the key from an email, no sign-in.
   An email that is leaving holds the member's switches (`holdSwitches`), so a press of "off" waits for it and none leaves after.
 - **Delivery.** SSE, Expo push and email reach a person only through the shared `deliver()`. `src/lib/expoPush.ts` exports one
-  function, `sendPush({ recipient, actor, title, body, data, stillTrue })`.
+  function, `sendPush({ recipient, actor, title, body, data, stillTrue })`. Whatever decides under the gate is read `FOR SHARE`: the
+  offer or match, the switches, the phone's token. A change to it waits for a message that is leaving, or stops it.
 - **Notices.** `createNotification` stores the notice and queues its email in one transaction. A template says whether it
   `names` an actor and what it `quotes`; `assertTraceable` refuses a notice that leaves out the matching id (`actor_id`, and
   the id of what is quoted). `ONCE_PER` has three more types: `match_created`, `match_accepted`, `match_cancelled`.
@@ -129,8 +132,10 @@ CREATE TABLE notifications.global_preferences (
 -- notifications.email_outbox (Sprint 164): what to send, by id. No address, subject line or link is ever stored.
 --   kind 'confirm_email' | 'reset_password' | 'offer_received' | 'offer_accepted'; subject_id for the last two
 --   state 'queued' | 'sending' | 'sent' | 'failed' | 'dropped'; last_error is a code of our own
---   auth-service inserts the account kinds, this service the other two; only this service updates rows
--- notifications.mail_state (Sprint 164): one row, written by the sender. Read it through notifications.mail_ready().
+--   auth-service queues the account kinds, this service the other two, all through notifications.queue_email(); only this
+--   service updates rows
+-- notifications.mail_state (Sprint 164): one row, written by the sender, with its day's limit. Read it through
+--   notifications.can_mail(kind).
 
 -- Indexes
 CREATE INDEX idx_notifications_user_id ON notifications.notifications(user_id);
@@ -668,7 +673,7 @@ Push delivery exists; extend it rather than following an older recipe.
 - **Token registration** is in auth-service: `POST /auth/push-tokens` and `DELETE /auth/push-tokens`
   (`services/auth-service/src/routes/pushTokens.ts`) write `auth.device_push_tokens`.
 - **Delivery** is `sendPush()` in `src/lib/expoPush.ts`, for one recipient at a time and through the shared delivery gate:
-  under the gate's locks it reads that person's push switch and tokens, drops any that `Expo.isExpoPushToken` rejects, sends in
+  under the gate's locks it reads that person's tokens (not their push switch, BUG-160), drops any that `Expo.isExpoPushToken` rejects, sends in
   chunks of at most 100, and logs error tickets. `actor` is the person named, or `null` when nobody is.
 - **Callers** are the `provider_went_on_duty`, `offer_submitted`, `offer_accepted` and `offer_declined`
   handlers in `src/events/subscriber.ts`, plus the internal `POST /notifications/push/send` route.

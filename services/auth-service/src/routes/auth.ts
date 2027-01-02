@@ -14,7 +14,7 @@ import {
   HTTP_STATUS
 } from '@karmyq/shared/utils/response';
 import { claimRefreshToken, refreshTokenOwner, revokeRefreshToken } from '../utils/refreshToken';
-import { issueSession, lockAccountForSession, TxQuery } from '../utils/session';
+import { issueSession, lockAccountForSession, signOutEverywhere, TxQuery } from '../utils/session';
 import { hashPassword, MIN_PASSWORD_LENGTH } from '../utils/password';
 import { COMPARED, findAccountByAddress, queueAccountEmail, withAddressLock } from '../db/accountEmail';
 import { createDemoSession, DemoSessionUnavailableError } from '../services/demoSessionService';
@@ -265,7 +265,10 @@ router.post('/refresh', async (req: any, res) => {
     const session = await withTransaction(async (q) => {
       const userId = await refreshTokenOwner(q, refreshToken);
       const account = userId && await lockAccountForSession(q, userId);
-      if (!account || !(await claimRefreshToken(q, account.id, refreshToken))) return null;
+      if (!account) return null;
+      const claim = await claimRefreshToken(q, account.id, refreshToken);
+      if (claim === 'replayed') await signOutEverywhere(q, account.id);
+      if (claim !== 'claimed') return null;
       return { userId: account.id, ...await issueSession(q, account, { replaceOthers: true }) };
     });
     if (!session) return sendUnauthorized(res, 'Invalid or expired refresh token', { requestId: req.id });

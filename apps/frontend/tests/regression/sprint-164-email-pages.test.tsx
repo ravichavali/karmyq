@@ -49,7 +49,7 @@ beforeEach(() => {
   mockRouter.pathname = '/dashboard'
   forgetEmailStatus()
   for (const mock of [...Object.values(mockAccount), ...Object.values(mockNotices), mockRouter.replace]) mock.mockReset().mockResolvedValue({ data: {} })
-  mockAccount.capabilities.mockResolvedValue({ data: { email: true } })
+  mockAccount.capabilities.mockResolvedValue({ data: { reset_password: true, confirm_email: true } })
   mockAccount.resendConfirmation.mockResolvedValue({ data: { queued: true } })
   mockAccount.getEmail.mockResolvedValue({ data: { email: 'ada@people.local', confirmed: false } })
   mockNotices.getPreferences.mockResolvedValue({ data: { global: null, events: [] } })
@@ -143,20 +143,20 @@ describe('a forgotten password', () => {
   })
 
   it('offers no link that nobody can send: not when the page opens, and not when it stops working after that', async () => {
-    mockAccount.capabilities.mockResolvedValue({ data: { email: false } })
+    mockAccount.capabilities.mockResolvedValue({ data: { reset_password: false, confirm_email: false } })
     const closed = render(<ForgotPassword />)
-    expect(await screen.findByText(/isn.t available yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/isn.t available right now/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'contact@karmyq.org' })).toHaveAttribute('href', 'mailto:contact@karmyq.org')
     expect(screen.queryByRole('button')).toBeNull()
     closed.unmount()
 
-    mockAccount.capabilities.mockResolvedValue({ data: { email: true } })
+    mockAccount.capabilities.mockResolvedValue({ data: { reset_password: true, confirm_email: true } })
     mockAccount.requestReset.mockImplementation(() => refused('EMAIL_UNAVAILABLE'))
     render(<ForgotPassword />)
     await settle()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ada@people.local' } })
     fireEvent.click(screen.getByRole('button'))
-    expect(await screen.findByText(/isn.t available yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/isn.t available right now/)).toBeInTheDocument()
   })
 })
 
@@ -186,7 +186,7 @@ describe('the account page', () => {
     mockAccount.resendConfirmation.mockResolvedValue({ data: { queued: false } })
     await show()
     fireEvent.click(screen.getByRole('button', { name: 'Send me the link' }))
-    expect(await screen.findByText(/no new one was sent/)).toBeInTheDocument()
+    expect(await screen.findByText(/No new link was sent/)).toBeInTheDocument()
     expect(screen.queryByText(/on its way/)).toBeNull()
   })
 
@@ -202,10 +202,10 @@ describe('the account page', () => {
 
   it('offers no link while email is off, and nothing to change in the demo', async () => {
     signIn('ada')
-    mockAccount.capabilities.mockResolvedValue({ data: { email: false } })
+    mockAccount.capabilities.mockResolvedValue({ data: { reset_password: false, confirm_email: false } })
     const page = await show()
     expect(screen.queryByRole('button', { name: 'Send me the link' })).toBeNull()
-    expect(screen.getAllByText(/can.t send email yet/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/can.t send email right now/).length).toBeGreaterThan(0)
     page.unmount()
     localStorage.setItem('demoContext', '{}')
     await show()
@@ -269,7 +269,7 @@ describe('the line that asks a member to confirm', () => {
   })
 
   it.each([
-    ['email is off', () => { mockAccount.capabilities.mockResolvedValue({ data: { email: false } }) }],
+    ['email is off', () => { mockAccount.capabilities.mockResolvedValue({ data: { reset_password: false, confirm_email: false } }) }],
     ['the address is confirmed', () => { mockAccount.getEmail.mockResolvedValue({ data: { email: 'a', confirmed: true } }) }],
     ['this is the demo', () => { localStorage.setItem('demoContext', '{}') }],
     ['it could not be found out', () => { mockAccount.capabilities.mockRejectedValue(new Error('offline')) }],

@@ -70,7 +70,7 @@ export const sseHandler = (req: SSEAuthenticatedRequest, res: Response) => {
       recipient: userId,
       actor: data.notification.data?.actor_id ?? null,
       load: async (q) => (await q(
-        'SELECT * FROM notifications.notifications WHERE id = $1 AND user_id = $2', [data.notification.id, userId]
+        'SELECT * FROM notifications.notifications WHERE id = $1 AND user_id = $2 FOR SHARE', [data.notification.id, userId]
       )).rows[0],
     }, (notification) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(notification)}\n\n`); })
       .catch((error) => console.error(`Live notice ${data.notification.id} was not shown:`, error));

@@ -276,7 +276,7 @@ export async function readMessageFor(q: Query, messageId: string, userId: string
   const row = (await q(
     `SELECT m.*, json_build_object('id', u.id, 'name', u.name) AS sender
      FROM messaging.messages m JOIN auth.users u ON u.id = m.sender_id
-     WHERE m.id = $1`,
+     WHERE m.id = $1 FOR SHARE OF m`,
     [messageId]
   )).rows[0];
   if (!row || !(await q(PARTY_OF_CONVERSATION_SQL, [row.conversation_id, userId])).rows.length) return undefined;

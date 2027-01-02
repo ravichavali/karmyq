@@ -107,7 +107,7 @@ oversight.
 - Clients must be authenticated for these actions (already true behind
   `authMiddleware`); there is no "act on behalf of" path via body id (intended).
 - The 1h token TTL remains a known, accepted exposure window for a leaked token. Since Sprint 164 a password
-  reset closes it early: each service checks the token against its account on every request, and an open stream is
+  reset, or a refresh token that comes back after its use, closes it early: each service checks the token against its account on every request, and an open stream is
   checked every minute ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md)).
 
 ### Follow-ups

@@ -750,7 +750,7 @@ export const requestService = {
 
 /** The account's address and getting back in (Sprint 164). Links carry a one-time token that only a press sends. */
 export const accountService = {
-  capabilities: () => api.get<{ email: boolean }>('/auth/capabilities'),
+  capabilities: () => api.get<{ reset_password: boolean; confirm_email: boolean }>('/auth/capabilities'),
   requestReset: (email: string) => api.post('/auth/password-reset/request', { email }),
   completeReset: (token: string, password: string) => api.post('/auth/password-reset/complete', { token, password }),
   confirmEmail: (token: string) => api.post('/auth/email/confirm', { token }),

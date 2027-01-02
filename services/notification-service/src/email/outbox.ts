@@ -4,23 +4,16 @@ import type { ActivityKind, EmailKind, OutboxRow } from './messages';
 
 /** How long a message is worth sending: nobody waits half an hour for a reset, and a day-old offer is old news. */
 const WORTH_SENDING = { confirm_email: '30 minutes', reset_password: '30 minutes', other: '24 hours' };
-/** Of one account kind to one person in an hour. auth-service queues no more; this holds however they were queued. */
-const ACCOUNT_KIND_PER_HOUR = 3;
-/** Everything but a reset may use this share of the day's limit, so that nothing but resets can block a reset. */
-const SHARE_BEFORE_RESETS = 0.8;
 const KEEP_DONE = '30 days';
 
 /**
- * Queue an activity email in the transaction that stores its notice. Nothing is written when email doesn't work, when
- * the member hasn't confirmed an address or has switched this off, or when they already have this one.
+ * Queue an activity email in the transaction that stores its notice. Nothing is queued when it can't be sent, when the
+ * member hasn't confirmed an address or has switched this off, or when they already have this one.
  */
 export async function queueActivityEmail(q: Query, userId: string, kind: ActivityKind, subjectId: string): Promise<void> {
   if (!(await allowsActivityEmail(q, userId, kind))) return;
   await q(
-    `INSERT INTO notifications.email_outbox (user_id, kind, subject_id)
-     SELECT id, $2, $3 FROM auth.users
-     WHERE id = $1 AND email_confirmed_at IS NOT NULL AND notifications.mail_ready()
-     ON CONFLICT (user_id, kind, subject_id) WHERE subject_id IS NOT NULL DO NOTHING`,
+    'SELECT notifications.queue_email(id, $2, $3) FROM auth.users WHERE id = $1 AND email_confirmed_at IS NOT NULL',
     [userId, kind, subjectId]
   );
 }
@@ -40,32 +33,23 @@ export async function tidy(q: Query): Promise<void> {
   await q("DELETE FROM auth.account_tokens WHERE expires_at < now() - interval '1 day'");
 }
 
-/** The next message that the day's limit allows, resets first. Claimed in one statement, so no two senders take one row. */
+/**
+ * The next message, resets first. Claimed in one statement, so no two senders take one row. notifications.queue_email()
+ * let in no more than the day's limit has room for; it is asked again here for an operator who has just lowered it.
+ */
 export async function claimNext(q: Query, dailyLimit: number): Promise<(OutboxRow & { attempts: number }) | undefined> {
-  const { rows: [{ sent }] } = await q(
-    "SELECT count(*)::int AS sent FROM notifications.email_outbox WHERE sent_at > now() - interval '24 hours'");
-  if (sent >= dailyLimit) return undefined;
   const { rows } = await q(
     `UPDATE notifications.email_outbox SET state = 'sending', claimed_at = now(), attempts = attempts + 1
      WHERE id = (
        SELECT id FROM notifications.email_outbox
-       WHERE state = 'queued' AND next_attempt_at <= now() AND ($1 OR kind = 'reset_password')
+       WHERE state = 'queued' AND next_attempt_at <= now()
+         AND (SELECT count(*) FROM notifications.email_outbox WHERE sent_at > now() - interval '24 hours') < $1
        ORDER BY (kind = 'reset_password') DESC, next_attempt_at LIMIT 1
        FOR UPDATE SKIP LOCKED)
      RETURNING id, user_id, kind, subject_id, attempts`,
-    [sent < Math.floor(dailyLimit * SHARE_BEFORE_RESETS)]
+    [dailyLimit]
   );
   return rows[0];
-}
-
-/** Has this person had their share of this account kind within the hour? */
-export async function hadEnough(q: Query, row: OutboxRow): Promise<boolean> {
-  const { rows: [{ had }] } = await q(
-    `SELECT count(*)::int AS had FROM notifications.email_outbox
-     WHERE user_id = $1 AND kind = $2 AND sent_at > now() - interval '1 hour'`,
-    [row.user_id, row.kind]
-  );
-  return had >= ACCOUNT_KIND_PER_HOUR;
 }
 
 export type Outcome = { state: 'sent' } | { state: 'dropped' | 'failed'; code: string } | { state: 'queued'; code: string };

@@ -11,7 +11,7 @@ export default function ForgotPassword() {
 
   useEffect(() => {
     accountService.capabilities()
-      .then(({ data }) => { if (!data.email) setState('unavailable') })
+      .then(({ data }) => { if (!data.reset_password) setState('unavailable') })
       .catch(() => undefined) // sending asks again, and then the answer counts
   }, [])
 
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
       {state === 'sent' ? (
         <p role="status">If that address has an account, a link is on its way. It works for one hour.</p>
       ) : state === 'unavailable' ? (
-        <p role="status">Password reset isn&apos;t available yet. Write to <ContactLink /> and we&apos;ll help you get back in.</p>
+        <p role="status">Password reset isn&apos;t available right now. Write to <ContactLink /> and we&apos;ll help you get back in.</p>
       ) : (
         <form onSubmit={send} className="space-y-4">
           {error && <ErrorNote>{error}</ErrorNote>}

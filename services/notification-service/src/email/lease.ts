@@ -187,9 +187,10 @@ export class MailLease {
   private async declare(db: Client): Promise<void> {
     this.noted = undefined;
     await db.query(
-      `INSERT INTO notifications.mail_state (singleton, ready, reason, holder_pid, checked_at)
-       VALUES (TRUE, TRUE, 'ok', pg_backend_pid(), now())
-       ON CONFLICT (singleton) DO UPDATE SET ready = TRUE, reason = 'ok', holder_pid = pg_backend_pid(), checked_at = now()`
+      `INSERT INTO notifications.mail_state (singleton, ready, reason, holder_pid, daily_limit, checked_at)
+       VALUES (TRUE, TRUE, 'ok', pg_backend_pid(), $1, now())
+       ON CONFLICT (singleton) DO UPDATE SET ready = TRUE, reason = 'ok', holder_pid = pg_backend_pid(), daily_limit = $1, checked_at = now()`,
+      [this.held!.settings.dailyLimit]
     );
   }
 

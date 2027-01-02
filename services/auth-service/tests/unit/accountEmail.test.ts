@@ -30,7 +30,7 @@ describe('who signs in with an address', () => {
 });
 
 it('says whether a link was queued', async () => {
-  const q = jest.fn().mockResolvedValueOnce({ rows: [{ id: 'row' }] }).mockResolvedValueOnce({ rows: [] });
+  const q = jest.fn().mockResolvedValueOnce({ rows: [{ queued: true }] }).mockResolvedValueOnce({ rows: [{ queued: false }] });
   expect(await queueAccountEmail(q, 'confirm_email', 'u')).toBe(true);
   expect(await queueAccountEmail(q, 'confirm_email', 'u')).toBe(false);
 });
@@ -40,7 +40,7 @@ it('a reset asks the database the same for every address, also for one that is n
   for (const address of ['ada@people.local', 'maria.reyes@test.karmyq.com']) await queueReset(address);
   const [[first, member], [second, demo]] = mockQuery.mock.calls;
   expect(first).toBe(second);
-  expect([member, demo]).toEqual([['reset_password', 'ada@people.local', false], ['reset_password', 'maria.reyes@test.karmyq.com', true]]);
+  expect([member, demo]).toEqual([['ada@people.local', false], ['maria.reyes@test.karmyq.com', true]]);
 });
 
 describe('using a link', () => {

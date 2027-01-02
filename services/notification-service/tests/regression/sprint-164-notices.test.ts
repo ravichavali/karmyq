@@ -79,7 +79,7 @@ describe('createNotification', () => {
     notificationEmitter.off('notification', listen);
     const order = statements();
     expect([order[0], order[order.length - 1]]).toEqual(['BEGIN', 'COMMIT']);
-    expect(order.filter((sql) => /INSERT INTO notifications\.(?:notifications|email_outbox)/.test(sql))).toHaveLength(2);
+    expect(order.filter((sql) => /INSERT INTO notifications\.notifications|notifications\.queue_email\(/.test(sql))).toHaveLength(2);
     expect(said).toEqual(['COMMIT']);
     const [, values] = mockQuery.mock.calls.find(([sql]) => /INSERT INTO notifications\.notifications/.test(sql))!;
     expect(JSON.parse(values[4])).toMatchObject({ actor_id: 'H', request_id: 'r' });

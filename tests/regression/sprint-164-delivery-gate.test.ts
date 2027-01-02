@@ -53,3 +53,27 @@ it('nothing else can send: the libraries that do are imported in these files onl
   expect(importing(/'(?:firebase-admin|web-push|twilio|@sendgrid\/|@aws-sdk\/client-ses|resend|mailgun|postmark)/)).toEqual([]);
   expect(importing(/exp\.host|api\.(?:sendgrid|postmarkapp|mailgun|resend)\b/)).toEqual([]);
 });
+
+it('what decides whether a message may leave is held until it has left', () => {
+  // A plain SELECT under the gate can be overtaken: the offer is withdrawn or the switch turned off before the hand-over.
+  const reads: Array<[string, RegExp]> = [
+    ['services/notification-service/src/email/messages.ts', /exchangeOf\(q, row\.subject_id, 'hold'\)/],
+    ['services/notification-service/src/email/messages.ts', /FOR SHARE OF found/],
+    ['services/notification-service/src/services/preferences.ts', /global_preferences WHERE user_id = \$1 FOR SHARE/],
+    ['services/notification-service/src/events/subscriber.ts', /provider\.offers WHERE id = \$1 AND status = \$2 FOR SHARE/],
+    ['services/notification-service/src/lib/expoPush.ts', /device_push_tokens WHERE user_id = \$1 FOR SHARE/],
+    ['services/notification-service/src/routes/notifications.ts', /WHERE id = \$1 AND user_id = \$2 FOR SHARE/],
+    ['services/messaging-service/src/services/messageService.ts', /FOR SHARE OF m`/],
+  ];
+  expect(reads.filter(([file, held]) => !held.test(read(file)))).toEqual([]);
+  // Every push that says something about an offer asks whether that is still true.
+  const pushes = of(/^tryPush$/).map(({ node }) => node.getText());
+  expect(pushes.filter((push) => /offer_/.test(push) && !/stillTrue: offerStill\(/.test(push))).toEqual([]);
+});
+
+it('an email is queued by the one database function that knows the limits', () => {
+  expect(sourceFiles().filter((file) => /INSERT INTO notifications\.email_outbox/i.test(read(file)))).toEqual([]);
+  expect(sourceFiles().filter((file) => /notifications\.queue_email\(/.test(read(file)))).toEqual([
+    'services/auth-service/src/db/accountEmail.ts', 'services/notification-service/src/email/outbox.ts',
+  ]);
+});

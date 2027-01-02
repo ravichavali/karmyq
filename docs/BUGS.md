@@ -3554,4 +3554,10 @@ The reminder job in `services/cleanup-service/src/jobs/matchReminderJob.ts` sele
 
 ADR-052 says that a used refresh token that comes back revokes every token of that person. The lookup left revoked tokens out, and a used token is always revoked, so the rule was never reached. Two refreshes at the same moment could also both succeed, because the check and the mark were two statements. Found in Sprint 164 PR A while making a password reset end every session.
 
-**Fixed (Sprint 164):** the check and the mark are one statement under the account row's lock, and a token that comes back more than ten seconds after its use revokes the rest. Tests: `tests/integration/sprint-164-signing-out.integration.test.ts`.
+**Fixed (Sprint 164):** the check and the mark are one statement under the account row's lock, and a token that comes back more than ten seconds after its use ends every session of the account, access tokens included, in every service. Tests: `tests/integration/sprint-164-signing-out.integration.test.ts`.
+
+## BUG-160 · [2027-01-02] · open · The push switch is stored, and nothing reads it
+
+`notifications.global_preferences.push_enabled` and the same column for one event can be set through `PUT /notifications/:userId/preferences`, but `sendPush()` (`services/notification-service/src/lib/expoPush.ts`) and its callers never look at them. A member who switched push off still gets pushes. It has been so since pushes were built. No screen offers the switch. Found by Codex in round 1 of Sprint 164 PR A, because a new sentence in the module notes said otherwise.
+
+**Not fixed in PR A:** its scope is email. Fix direction: read the switch in `sendPush()`'s `load`, held with `holdSwitches`, and decide with the maintainer whether a setting for one event may override the general one, as it does for in-app notices, or not, as for email.

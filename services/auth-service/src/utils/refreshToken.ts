@@ -35,10 +35,10 @@ export async function refreshTokenOwner(q: TxQuery, rawToken: string): Promise<s
 
 /**
  * Use the token, once: the check and the mark are one statement, so of two refreshes at the same moment one gets a new
- * session. A token that is used again later is a copy in someone else's hands, and every token of that account is revoked
- * (ADR-052). The caller commits either way.
+ * session. `replayed` means that a token came back well after its use: it is a copy in someone else's hands, and the caller
+ * ends every session of the account (ADR-052). A token that had expired by then could open nothing, so it says nothing.
  */
-export async function claimRefreshToken(q: TxQuery, userId: string, rawToken: string): Promise<boolean> {
+export async function claimRefreshToken(q: TxQuery, userId: string, rawToken: string): Promise<'claimed' | 'refused' | 'replayed'> {
   const tokenHash = hashToken(rawToken);
   const claimed = await q(
     `UPDATE auth.refresh_tokens SET used_at = clock_timestamp(), revoked = TRUE
@@ -46,16 +46,14 @@ export async function claimRefreshToken(q: TxQuery, userId: string, rawToken: st
      RETURNING id`,
     [tokenHash, userId]
   );
-  if (claimed.rows.length) return true;
+  if (claimed.rows.length) return 'claimed';
 
-  await q(
-    `UPDATE auth.refresh_tokens SET revoked = TRUE
-     WHERE user_id = $1 AND NOT revoked AND EXISTS (
-       SELECT 1 FROM auth.refresh_tokens AS presented
-       WHERE presented.token_hash = $2 AND presented.used_at < clock_timestamp() - $3::interval)`,
-    [userId, tokenHash, OVERLAP]
+  const { rows } = await q(
+    `SELECT 1 FROM auth.refresh_tokens
+     WHERE token_hash = $1 AND user_id = $2 AND expires_at > now() AND used_at < clock_timestamp() - $3::interval`,
+    [tokenHash, userId, OVERLAP]
   );
-  return false;
+  return rows.length ? 'replayed' : 'refused';
 }
 
 export async function revokeRefreshToken(rawToken: string): Promise<void> {
