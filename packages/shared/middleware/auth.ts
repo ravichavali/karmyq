@@ -1,29 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
 import { sendUnauthorized, sendForbidden, sendInternalError } from '../utils/response';
+import { verifyRequestToken } from './liveAccount';
+import { JWTPayload } from './tokens';
 
-/**
- * Enhanced JWT Payload with multi-community support
- */
-export interface JWTPayload {
-  userId: string;
-  email: string;
-  communities: Array<{
-    id: string;
-    role: 'admin' | 'member';
-    name: string;
-  }>;
-  currentCommunityId?: string; // Last active community
-  /**
-   * Session mode (Sprint 116, ADR-084). When `demo_read_only`, the shared auth
-   * middleware rejects any non-read HTTP method server-side, so a short-lived Maria
-   * demo session physically cannot mutate data even if the client attempts it.
-   * Absent on all ordinary sessions.
-   */
-  sessionMode?: 'demo_read_only';
-  iat?: number;
-  exp?: number;
-}
+export { verifyTokenWithRotation } from './tokens';
+export type { JWTPayload } from './tokens';
 
 // HTTP methods a read-only demo session may use. Everything else is rejected 403.
 const DEMO_READONLY_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -80,50 +61,30 @@ export interface AuthenticatedRequest extends Request<RouteParams> {
   user?: JWTPayload;
 }
 
-/**
- * Verify JWT token with dual-key support for zero-downtime rotation
- *
- * During rotation, tokens signed with either the current or previous secret are valid.
- * This allows a grace period where old tokens continue working while new ones are issued.
- *
- * @param token - JWT token to verify
- * @returns Decoded JWT payload
- * @throws JsonWebTokenError if token is invalid with both keys
- */
-export function verifyTokenWithRotation(token: string): JWTPayload {
-  const JWT_SECRET = process.env.JWT_SECRET;
-  const JWT_SECRET_PREVIOUS = process.env.JWT_SECRET_PREVIOUS;
-
-  if (!JWT_SECRET) {
-    throw new Error('JWT_SECRET not configured');
+/** The words for a token that is refused, or undefined when the failure is ours and not the token's. */
+export function tokenRefusal(error: { name?: string } | undefined): string | undefined {
+  switch (error?.name) {
+    case 'TokenExpiredError': return 'Your session has expired. Please log in again.';
+    case 'SessionEndedError': return 'Your session has ended. Please log in again.';
+    case 'JsonWebTokenError':
+    case 'NotBeforeError': return 'Authentication token is invalid';
+    default: return undefined;
   }
+}
 
-  // Try current secret first
-  try {
-    return jwt.verify(token, JWT_SECRET) as JWTPayload;
-  } catch (error: any) {
-    // If we have a previous secret, try that (rotation grace period)
-    if (JWT_SECRET_PREVIOUS && error.name === 'JsonWebTokenError') {
-      try {
-        const decoded = jwt.verify(token, JWT_SECRET_PREVIOUS) as JWTPayload;
-        // Log that we're using the old secret (for monitoring)
-        console.warn('Token verified with previous JWT secret (rotation grace period)');
-        return decoded;
-      } catch (previousError) {
-        // Token invalid with both keys, throw original error
-        throw error;
-      }
-    }
-    // No previous secret or different error type, throw original error
-    throw error;
-  }
+/** 401 for a refused token, 500 for a failure of ours: a phone must not take an outage for being signed out. */
+export function sendTokenRefusal(res: Response, error: any, meta: { requestId?: string }): void {
+  const refusal = tokenRefusal(error);
+  if (refusal) return sendUnauthorized(res, refusal, meta);
+  console.error('Authentication error:', error);
+  return sendInternalError(res, 'An error occurred during authentication', error instanceof Error ? error : undefined, meta);
 }
 
 /**
  * Authentication Middleware
  *
- * Verifies JWT token and attaches user information to request.
- * Supports dual-key rotation for zero-downtime secret updates.
+ * Verifies JWT token, asks the database whether the account still stands behind it (liveAccount.ts), and attaches
+ * user information to request. Supports dual-key rotation for zero-downtime secret updates.
  * Does NOT verify community access - that's done by tenant middleware.
  *
  * Usage:
@@ -136,52 +97,30 @@ export function verifyTokenWithRotation(token: string): JWTPayload {
  *   During rotation, both JWT_SECRET and JWT_SECRET_PREVIOUS are accepted.
  *   This allows a grace period where old tokens remain valid.
  */
-export function authMiddleware(
+export async function authMiddleware(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
-  try {
-    // Extract token from Authorization header
-    const authHeader = req.headers.authorization;
+): Promise<void> {
+  const meta = { requestId: (req as any).id };
+  const authHeader = req.headers.authorization;
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return sendUnauthorized(res, 'No authentication token provided', { requestId: (req as any).id });
-    }
-
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
-
-    // Verify token with rotation support
-    const decoded = verifyTokenWithRotation(token);
-
-    // Read-only demo sessions cannot mutate — enforce before attaching req.user.
-    if (blocksDemoWrite(decoded, req, res)) {
-      return;
-    }
-
-    // Attach user to request
-    req.user = decoded;
-
-    // Continue to next middleware
-    next();
-  } catch (error: any) {
-    if (error.name === 'TokenExpiredError') {
-      return sendUnauthorized(res, 'Your session has expired. Please log in again.', { requestId: (req as any).id });
-    }
-
-    if (error.name === 'JsonWebTokenError') {
-      return sendUnauthorized(res, 'Authentication token is invalid', { requestId: (req as any).id });
-    }
-
-    // Log unexpected errors
-    console.error('Authentication error:', error);
-    return sendInternalError(
-      res,
-      'An error occurred during authentication',
-      error instanceof Error ? error : undefined,
-      { requestId: (req as any).id }
-    );
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return sendUnauthorized(res, 'No authentication token provided', meta);
   }
+
+  let decoded: JWTPayload;
+  try {
+    decoded = await verifyRequestToken(req, authHeader.substring(7));
+  } catch (error: any) {
+    return sendTokenRefusal(res, error, meta);
+  }
+
+  // Read-only demo sessions cannot mutate — enforce before attaching req.user.
+  if (blocksDemoWrite(decoded, req, res)) return;
+
+  req.user = decoded;
+  next();
 }
 
 /**
@@ -194,35 +133,29 @@ export function authMiddleware(
  * Usage:
  *   app.use(optionalAuthMiddleware);
  */
-export function optionalAuthMiddleware(
+export async function optionalAuthMiddleware(
   req: AuthenticatedRequest,
   res: Response,
   next: NextFunction
-): void {
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+
+  // No token? That's okay, continue without user context
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return next();
+
+  let decoded: JWTPayload;
   try {
-    const authHeader = req.headers.authorization;
-
-    // No token? That's okay, continue without user context
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return next();
-    }
-
-    const token = authHeader.substring(7);
-
-    // Verify token with rotation support
-    const decoded = verifyTokenWithRotation(token);
-
-    // Read-only demo sessions cannot mutate, even on optional-auth routes.
-    if (blocksDemoWrite(decoded, req, res)) {
-      return;
-    }
-
-    req.user = decoded;
-
-    next();
-  } catch (error) {
-    // Token verification failed, but that's okay for optional auth
-    // Continue without user context
-    next();
+    decoded = await verifyRequestToken(req, authHeader.substring(7));
+  } catch (error: any) {
+    // A token that no longer holds is the same as none here. A failure on our side is not: answering as if the caller
+    // were signed out would hide it.
+    if (tokenRefusal(error)) return next();
+    return sendTokenRefusal(res, error, { requestId: (req as any).id });
   }
+
+  // Read-only demo sessions cannot mutate, even on optional-auth routes.
+  if (blocksDemoWrite(decoded, req, res)) return;
+
+  req.user = decoded;
+  next();
 }

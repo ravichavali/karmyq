@@ -42,6 +42,10 @@ export const TABLE_POLICY: Record<string, TablePolicy> = {
   'auth.users': 'reset',
   'auth.sessions': 'reset',
   'auth.refresh_tokens': 'reset',
+  // Sprint 164: one-time links, emails waiting to go, and the sender's status row (it writes itself again).
+  'auth.account_tokens': 'reset',
+  'notifications.email_outbox': 'reset',
+  'notifications.mail_state': 'reset',
   'auth.user_invitations': 'reset',
   'auth.social_distances': 'reset',
   'auth.inviter_stats': 'reset',

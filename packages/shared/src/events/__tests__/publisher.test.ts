@@ -5,6 +5,7 @@ jest.mock('bull', () => jest.fn().mockImplementation((name: string) => {
   mockAdds[name] = jest.fn().mockResolvedValue({ id: `${name}-job` });
   return { on: jest.fn(), add: mockAdds[name] };
 }));
+import Queue from 'bull';
 import { createPublisher } from '../../../events/publisher';
 
 describe('createPublisher (ADR-101 routed)', () => {
@@ -31,11 +32,12 @@ describe('createPublisher (ADR-101 routed)', () => {
   it('routes a notification event to the notification queue only, in the unchanged envelope', async () => {
     const p = createPublisher('request-service');
     await p.initEventPublisher();
-    const job = await p.publishEvent('request_created', { request_id: 'r1' });
+    const request_id = '11111111-1111-4111-8111-111111111111';
+    const job = await p.publishEvent('request_created', { request_id });
     expect(job).toEqual({ id: 'karmyq-events-notification-job' });
     expect(mockAdds['karmyq-events-notification']).toHaveBeenCalledTimes(1);
     expect(mockAdds['karmyq-events-notification']).toHaveBeenCalledWith('request_created', {
-      eventType: 'request_created', payload: { request_id: 'r1' }, timestamp: expect.any(String), source: 'request-service',
+      eventType: 'request_created', payload: { request_id }, timestamp: expect.any(String), source: 'request-service',
     });
     expect(mockConstructed).toEqual(['karmyq-events-notification']);
   });
@@ -53,6 +55,38 @@ describe('createPublisher (ADR-101 routed)', () => {
     await p.initEventPublisher();
     await expect(p.publishEvent('user_created', { userId: 'u' })).resolves.toBeNull();
     expect(mockConstructed).toEqual([]);
+  });
+
+  // Sprint 164: a job holds ids, numbers, times and fixed words. What a person wrote, or is called, never gets to Redis.
+  it.each([
+    ['a field that is not listed', { title: 'Carry a sofa' }, 'title'],
+    ['words where an id belongs', { request_id: 'Carry a sofa' }, 'request_id'],
+    ['words where one of a fixed set belongs', { urgency: 'my back hurts' }, 'urgency'],
+    ['an object where an id belongs', { community_id: { name: 'Ada' } }, 'community_id'],
+  ])('refuses %s, and in production leaves it out and says only its name', async (_what, extra, field) => {
+    const p = createPublisher('svc');
+    await p.initEventPublisher();
+    const request_id = '11111111-1111-4111-8111-111111111111';
+    const payload = { requester_id: request_id, ...extra } as any;
+    await expect(p.publishEvent('request_created', payload)).rejects.toThrow(`Event request_created may not carry: ${field}`);
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const environment = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      await p.publishEvent('request_created', payload);
+    } finally {
+      process.env.NODE_ENV = environment;
+    }
+    expect(mockAdds['karmyq-events-notification'].mock.calls[0][1].payload).toEqual({ requester_id: request_id });
+    expect(error.mock.calls).toEqual([[`Event request_created may not carry: ${field} (packages/shared/events/payloads.ts)`]]);
+    error.mockRestore();
+  });
+
+  it('keeps a failed job for a month, not for ever', async () => {
+    const p = createPublisher('svc');
+    await p.initEventPublisher();
+    await p.publishEvent('request_created', {});
+    expect((Queue as unknown as jest.Mock).mock.calls.pop()[2].defaultJobOptions).toMatchObject({ removeOnComplete: 100, removeOnFail: { age: 30 * 86400 } });
   });
 
   it('throws for a dedicated event and names its transport', async () => {

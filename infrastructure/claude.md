@@ -20,7 +20,7 @@ Its own header says so. The source of truth is the **migration chain**:
 infrastructure/postgres/migrations/*.sql  ->  scripts/regenerate-init-sql.sh  ->  init.sql
 ```
 
-82 migrations currently (the `schema_migrations` ledger in `init.sql` has 82 rows, re-counted 2026-12-31). Curated demo data lives separately in `postgres/seed-data.sql` and is
+83 migrations currently (the `schema_migrations` ledger in `init.sql` has 83 rows, re-counted 2027-01-02). Curated demo data lives separately in `postgres/seed-data.sql` and is
 spliced into the artifact during regeneration. The generated schema deliberately carries **no
 object ownership and no ACLs** — Postgres's docker-entrypoint runs it as `POSTGRES_USER`, which
 therefore owns everything.
@@ -66,12 +66,12 @@ Two more renames that bite, because the obvious name is the wrong one:
 | `communities.memberships` | **`communities.members`** |
 | `requests.offers` | **`requests.help_offers`** |
 
-Core tables: `auth.users`, `auth.sessions`, `auth.refresh_tokens` · `communities.communities`,
+Core tables: `auth.users`, `auth.sessions`, `auth.refresh_tokens`, `auth.account_tokens` · `communities.communities`,
 `communities.members`, `communities.settings`, `communities.norms` · `requests.help_requests`,
 `requests.help_offers`, `requests.matches`, `requests.dibs`, `requests.feed_events` ·
 `reputation.karma_records`, `reputation.trust_scores`, `reputation.badges` ·
 `social_graph.trust_edges`, `social_graph.connections`, `social_graph.interaction_weights` ·
-`messaging.conversations`, `messaging.messages`.
+`messaging.conversations`, `messaging.messages` · `notifications.notifications`, `notifications.email_outbox`.
 
 **RLS policies exist (26) but are not an isolation layer.** Services connect as a role that bypasses RLS, there is no
 `FORCE ROW LEVEL SECURITY`, and `dbContextMiddleware` sets its context outside a transaction. A query without a

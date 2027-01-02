@@ -9,10 +9,20 @@ export {
   optionalAuthMiddleware,
   verifyTokenWithRotation,
   isDemoReadOnlySession,
+  tokenRefusal,
+  sendTokenRefusal,
   JWTPayload,
   AuthenticatedRequest,
   RouteParams,
 } from './auth';
+
+export {
+  installLiveAccountCheck,
+  assertLiveAccount,
+  verifyLiveToken,
+  watchLiveAccount,
+  SessionEndedError,
+} from './liveAccount';
 
 export { normalizeRequestBody } from './bodyDefaults';
 

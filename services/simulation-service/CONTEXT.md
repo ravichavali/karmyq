@@ -10,6 +10,10 @@ gateway configured by `apiBaseUrl` (`src/config/default.json`), not through six 
 is unused and `/api/feed` has no gateway owner, so neither is dependency evidence. `db-user-loader.ts` and
 `simulator.ts` establish the direct postgres dependency. No runtime call, weight, fixture or demo operation changed.
 
+Sprint 164 PR A: `auth.account_tokens`, `notifications.email_outbox` and `notifications.mail_state` are `reset` tables. A reset may
+empty `mail_state` while email works: the sender writes its row again within half a minute, and until then no email is offered.
+Demo addresses never get an email.
+
 Sprint 158: the five `communities.emergency_*` tables (policies, admin keys, enrollment requests, enrollments,
 gateways) are `reset` tables. A curated reset leaves no policy row, so every community's emergency mode is off.
 

@@ -40,11 +40,11 @@ describe('authMiddleware — demo_read_only write guard (Sprint 116)', () => {
 
   it.each(['GET', 'HEAD', 'OPTIONS'])(
     'allows read-only method %s for a demo session and attaches req.user',
-    (method) => {
+    async (method) => {
       const req = makeReq(method, demoPayload);
       const res = makeResMock();
 
-      authMiddleware(req, res, next);
+      await authMiddleware(req, res, next);
 
       expect(next).toHaveBeenCalled();
       expect(res.status).not.toHaveBeenCalled();
@@ -55,11 +55,11 @@ describe('authMiddleware — demo_read_only write guard (Sprint 116)', () => {
 
   it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
     'rejects mutating method %s for a demo session with 403 FORBIDDEN and does not attach req.user',
-    (method) => {
+    async (method) => {
       const req = makeReq(method, demoPayload);
       const res = makeResMock();
 
-      authMiddleware(req, res, next);
+      await authMiddleware(req, res, next);
 
       expect(next).not.toHaveBeenCalled();
       expect(res.status).toHaveBeenCalledWith(403);
@@ -70,11 +70,11 @@ describe('authMiddleware — demo_read_only write guard (Sprint 116)', () => {
     }
   );
 
-  it('leaves ordinary (non-demo) POST behavior unchanged — next() is called', () => {
+  it('leaves ordinary (non-demo) POST behavior unchanged — next() is called', async () => {
     const req = makeReq('POST', ordinaryPayload);
     const res = makeResMock();
 
-    authMiddleware(req, res, next);
+    await authMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();
@@ -90,33 +90,33 @@ describe('optionalAuthMiddleware — demo_read_only write guard (Sprint 116)', (
     next = jest.fn();
   });
 
-  it('allows a demo GET and attaches req.user', () => {
+  it('allows a demo GET and attaches req.user', async () => {
     const req = makeReq('GET', demoPayload);
     const res = makeResMock();
 
-    optionalAuthMiddleware(req, res, next);
+    await optionalAuthMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();
     expect(req.user?.sessionMode).toBe('demo_read_only');
   });
 
-  it('rejects a demo POST with 403 FORBIDDEN and does not attach req.user', () => {
+  it('rejects a demo POST with 403 FORBIDDEN and does not attach req.user', async () => {
     const req = makeReq('POST', demoPayload);
     const res = makeResMock();
 
-    optionalAuthMiddleware(req, res, next);
+    await optionalAuthMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
     expect(req.user).toBeUndefined();
   });
 
-  it('leaves a no-token request untouched (still optional)', () => {
+  it('leaves a no-token request untouched (still optional)', async () => {
     const req: any = { method: 'POST', headers: {} };
     const res = makeResMock();
 
-    optionalAuthMiddleware(req, res, next);
+    await optionalAuthMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(res.status).not.toHaveBeenCalled();

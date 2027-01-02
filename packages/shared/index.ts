@@ -8,10 +8,14 @@ export * from './middleware';
 // Utilities
 export * from './utils/logger';
 export * from './utils/response';
+export { isSimulatedAddress, neverWriteTo } from './utils/mailAddress';
 
 // Events
 export { createPublisher } from './events/publisher';
-export { startConsumerQueue } from './events/consumer';
+export { startConsumerQueue, forgetOldJobs } from './events/consumer';
+export { EVENT_PAYLOADS, queuedPayload, unlistedFields } from './events/payloads';
+export type { EventPayload, QueuedEvent } from './events/payloads';
+export { KEEP_FAILED } from './events/publisher';
 export type { EventHandler } from './events/consumer';
 export {
   EVENT_CONSUMERS, EVENT_ROUTES, DEDICATED_EVENTS, UNCONSUMED_EVENTS, consumerQueueName, eventsFor,
@@ -34,3 +38,8 @@ export * from './src/privacy/personFields';
 // Fixture-only completed-exchange projection (Sprint 117 — curated demo reset)
 export * from './src/projections/completedExchange';
 export * from './src/projections/completedMatchStanding';
+
+// The delivery gate: every message that reaches a person goes through it (Sprint 164)
+export { deliver, HAND_OVER_MS } from './src/delivery/deliver';
+export type { Delivery, Query } from './src/delivery/deliver';
+export { cuttableDispatcher } from './src/delivery/cuttableDispatcher';
