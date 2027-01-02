@@ -606,7 +606,7 @@
       "number": "052",
       "title": "ADR-052: Security Hardening — OWASP Top 10 Baseline",
       "status": "implemented",
-      "description": "We decided to close, in one sprint, every weakness Karmyq's first security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:",
+      "description": "We decided to close, in one sprint, every weakness Karmyq's first security review found. The fixes fall into six groups:",
       "filename": "ADR-052-security-hardening.md",
       "statusDetail": null,
       "statusPartial": false,
@@ -1147,7 +1147,7 @@
       "status": "implemented",
       "description": "We decided that every event goes through one routing table, and each service that handles events gets its own queue. A service is one of our server programs. A queue is a waiting line of jobs…",
       "filename": "ADR-101-per-consumer-event-queues.md",
-      "statusDetail": "(Sprint 133 PR Q v11.88.0 36a9972f, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer) and Sprint 150 (dormant karma consumer retired)",
+      "statusDetail": "(Sprint 133 PR Q v11.88.0 36a9972f, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer), Sprint 150 (dormant karma consumer retired) and Sprint 164 (jobs hold ids only; two exchange events consumed)",
       "statusPartial": false,
       "statusSuccessors": []
     },
@@ -1290,6 +1290,17 @@
       "status": "accepted",
       "description": "We decided how a community can share short messages over a local radio when the internet is down. A member can send one of three fixed statuses: \"I'm safe\", \"I need help\" or \"I can help\". They can…",
       "filename": "ADR-114-community-emergency-radio-mode.md",
+      "statusDetail": null,
+      "statusPartial": false,
+      "statusSuccessors": []
+    },
+    {
+      "slug": "adr-115-account-email-and-signing-out-everywhere",
+      "number": "115",
+      "title": "ADR-115: Account Email and Signing Out Everywhere",
+      "status": "accepted",
+      "description": "We decided that Karmyq can send you email, and that it should send very little of it.",
+      "filename": "ADR-115-account-email-and-signing-out-everywhere.md",
       "statusDetail": null,
       "statusPartial": false,
       "statusSuccessors": []

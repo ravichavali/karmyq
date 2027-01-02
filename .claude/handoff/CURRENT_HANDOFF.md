@@ -1,4 +1,4 @@
-# Sprint 164: basics and safety (planning), with Sprint 163 PR B still to build
+# Sprint 164: basics and safety (PR A in review), with Sprint 163 PR B still to build
 
 **Goal of Sprint 164:** A member can get back into their account, leave Karmyq completely, and keep away from someone who doesn't feel safe.
 
@@ -6,14 +6,15 @@
 
 | Branch | State | Read |
 | --- | --- | --- |
-| `docs/sprint-164-basics-and-safety` | Planning. Four Codex rounds (11, 6, 4, then 1 P1), all findings fixed. Waiting for the maintainer to accept the plan at the hard cap and say start. No build has started. | The specs and plans below |
+| `docs/sprint-164-basics-and-safety` | Planning, done. Four Codex rounds (11, 6, 4, then 1 P1), all findings fixed. The maintainer accepted the plan at the hard cap on 2027-01-02. It rides with PR A. | The specs and plans below |
+| `feature/sprint-164-account-email` | PR A, built. Its state is in the lane file. Not merged. | [lane-sprint-164-account-email.md](lane-sprint-164-account-email.md) |
 | Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
 ## Sprint 164
 
 | PR | Spec | Plan | Starts |
 | --- | --- | --- | --- |
-| A: email that gets you back in | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-a-account-email-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-a-account-email.md) | After the planning PASS and the maintainer's word |
+| A: email that gets you back in | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-a-account-email-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-a-account-email.md) | Built; see its lane file |
 | B: leaving Karmyq | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-b-leaving-karmyq-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-b-leaving-karmyq.md) | After A has deployed |
 | C: blocking and the private note | [design](../../docs/superpowers/specs/2026-12-31-sprint-164-c-blocking-and-private-notes-design.md) | [plan](../../docs/superpowers/plans/2026-12-31-sprint-164-c-blocking-and-private-notes.md) | After A has deployed; may run beside B |
 
@@ -22,7 +23,7 @@
 ### Quick Start
 
 1. Read this handoff. Before implementing, confirm the checkout (sprint-planning Step 5f rule 1).
-2. Do not build until the maintainer has accepted the plan (four Codex rounds, hard cap) and said to start.
+2. PR A is built on `feature/sprint-164-account-email`: start from its lane file. Do not start B or C before A has deployed.
 3. Reuse the PR's task branch if one exists; otherwise `git fetch origin`, then `git switch -c feature/sprint-164-<slug>` from this planning branch's reviewed head with live `origin/master` merged in. Never branch from a stale local master.
 4. Open that PR's plan and invoke `superpowers:subagent-driven-development` (or `superpowers:executing-plans`).
 5. After every group of at most 3 tasks, and before any long suite or review, commit and update the PR's lane file (task, state, SHA, evidence, what you are waiting for).
@@ -30,8 +31,7 @@
 
 ### Waiting for the maintainer
 
-- Three ADR numbers, one per PR, before each PR's guides task.
-- Who holds the dependency lane, before PR A's sender task (one new package, `nodemailer`).
+- Two ADR numbers, one each for PR B and PR C, before their guides tasks. (PR A has ADR-115 and the dependency lane for `nodemailer`, both given on 2027-01-02.)
 - Before PR C merges: which real account of theirs becomes the demo's platform admin, and their word on that one SQL grant (ADR-105). It is needed again after every demo reset.
 - An email sending service and its domain records, before email is switched on. Merging doesn't wait for it.
 - Any planning default they want changed: A1 to A5, B1 to B8 and C1 to C9 in the specs.

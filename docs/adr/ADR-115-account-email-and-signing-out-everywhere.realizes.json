@@ -1,0 +1,19 @@
+{
+  "paths": [
+    "infrastructure/postgres/migrations/20270101-account-email.sql",
+    "packages/shared/middleware/liveAccount.ts",
+    "packages/shared/src/delivery/deliver.ts",
+    "packages/shared/events/payloads.ts",
+    "services/auth-service/src/routes/accountEmail.ts",
+    "services/auth-service/src/utils/session.ts",
+    "services/auth-service/src/utils/refreshToken.ts",
+    "services/community-service/src/services/membershipToken.ts",
+    "services/notification-service/src/email/lease.ts",
+    "services/notification-service/src/email/sender.ts",
+    "services/notification-service/src/email/messages.ts",
+    "services/notification-service/src/services/notificationService.ts"
+  ],
+  "owner": "ravichavali",
+  "checked": "2027-01-02",
+  "review_by": "2027-07-02"
+}

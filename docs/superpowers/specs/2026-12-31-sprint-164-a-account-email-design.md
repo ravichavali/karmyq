@@ -234,6 +234,19 @@ An access token is checked by signature alone today. One from sign-in lasts an h
 
 Changing a confirmed address; changing a password while signed in; the weekly summary; email for new asks, messages and reminders; bounce handling; telling a suggested helper about an admin's proposal (`match_proposed_by_admin` stays unconsumed).
 
+## Changed while building (2027-01-02)
+
+Where the code differs from the text above, this section holds.
+
+- **What a refusal ends.** The text says that any refusal by the mail server gives the lease up. A member writes the title and the name that an activity email shows, so a spam filter's refusal of one would have switched resets off for everyone. Now a refused recipient or a refused activity text costs only that message. A refused account email (our own words), sign-in or sender ends the promise at once. So do three people in a row who are refused for a policy.
+- **After a refused sign-in** the sender waits a minute, doubling to an hour, before it signs in again. Asking every 30 seconds can lock the account at the mail service.
+- **One conversation at a time** on the mail connection: the 30-second check waits for a message under way.
+- **Addresses are compared without surrounding spaces too** (`lower(btrim(email))`, and the index with it). The old sign-up stored them as typed.
+- **`POST /auth/email/resend` and `PUT /auth/email` say whether a link was queued** (`queued`), and the page doesn't promise one that wasn't.
+- **`shouldSendNotification` is gone.** `services/preferences.ts` has the one rule for in-app and push and the one for email.
+- **`deliver()` has a helper beside it**, `cuttableDispatcher`, because Expo's client takes no abort signal.
+- **Match reminders go out.** Their query named a column that doesn't exist, so none ever did (BUG-158).
+
 ## Planning review
 
 | Round | Result | Rule, sweep and disposition |

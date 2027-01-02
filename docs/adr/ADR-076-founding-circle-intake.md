@@ -4,6 +4,7 @@
 
 **Status**: Implemented (Sprint 96, `9fb3308a`, v11.5.0; review access Sprint 103, `124caea3`)
 **Amended**: 2026-12-11 (Sprint 152): status reconciled with the code; evidence in the status line and in `docs/superpowers/research/2026-12-11-adr-accuracy-audit.md`
+**Amended**: 2027-01-02 (Sprint 164): the platform can now send email ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md)); a new note still tells nobody
 
 ## In plain words
 
@@ -35,7 +36,7 @@ Three constraints shaped this decision:
    server action or an internal route.
 2. **The landing page (`karmyq.org`) and the API (`karmyq.com`) are different origins.** Any
    browser POST from the static site to the API is cross-origin and must be explicitly allowed.
-3. **There is no outbound email/SMTP/Slack transport anywhere in the platform today.** An honest
+3. **There was no outbound email/SMTP/Slack transport anywhere in the platform at the time.** An honest
    "notify the team on each submission" path would require standing up email/messaging transport
    with its own secrets and deliverability risk — out of scope for this sprint.
 
@@ -129,6 +130,6 @@ platform-admin table or role during Sprint 103 while making demo access opt-in i
 
 ### Future
 
-When email/Slack transport is built, a later sprint can emit a `founding_circle_submitted` event on
+Sprint 164 built email for accounts and exchanges ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md)). It has a closed list of kinds, and a new note is not one of them. A later sprint can emit a `founding_circle_submitted` event on
 insert and deliver it. A future architecture decision can also replace the env allowlist with a true
 platform-admin role if that separation becomes necessary.

@@ -5,16 +5,17 @@
 **Date**: 2026-05-10
 **Status**: Implemented
 **Sprint**: 54
+**Amended**: 2027-01-02 (Sprint 164): refresh tokens rotate under a lock, and access tokens are checked against their account ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md))
 
 ## In plain words
 
-We decided to close, in one sprint, every weakness Karmyq's first security review found. Each fix went where the weakness lived, with no change to the design. The fixes fall into six groups:
+We decided to close, in one sprint, every weakness Karmyq's first security review found. The fixes fall into six groups:
 
 - The cleanup service's delete function takes only table names on an approved list. Before, a raw name went into a database command. A misspelled table name that refused every cleanup admin request was also fixed.
 - Eight reputation routes, including karma, trust, leaderboard, history and badges, now require sign-in.
 - Browsers may call the services only from an approved list of sites.
 - All 10 services then in place send standard security headers.
-- The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A separate refresh token gets a new one. Each refresh token works once. If a used one comes back, all of that person's tokens are revoked.
+- The sign-in token (the signed pass you get at sign-in) now lasts 1 hour, not 7 days. A separate refresh token gets a new one. Each refresh token works once. If a used one comes back more than ten seconds later, all of that person's tokens are revoked.
 - Failed sign-in and sign-up logs no longer record email addresses.
 
 Why it matters: the fixes protect accounts and personal data.
@@ -24,9 +25,10 @@ What it means for you: the record says everyone was signed out once when it depl
 Does it still hold? The record is Implemented. Later records:
 
 - [ADR-064](ADR-064-authorize-from-authenticated-identity.md), Implemented, keeps the 1-hour lifetime with rotation and declines a shorter one.
-- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers and retires the leaderboard. Only current members see a community's trust total, and only when at least five members make it up.
+- [ADR-082](ADR-082-reputation-disclosure-boundary.md), Implemented, goes further on those reputation routes. It stops sending another member's numbers. Only current members see a community's trust total, and only when at least five members make it up.
 - [ADR-076](ADR-076-founding-circle-intake.md), Implemented, adds the karmyq.org addresses to the sign-in service's approved sites.
 - [ADR-102](ADR-102-live-membership-authorization.md), Implemented, makes access checks read current membership. The cleanup admin check fixed here already reads the membership table.
+- [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md), Accepted, makes signing out everywhere take effect at once.
 
 ## For builders
 
@@ -74,3 +76,10 @@ Close all identified vulnerabilities in one sprint using targeted fixes at the e
 - All services now require `ALLOWED_ORIGINS` env var for non-localhost CORS. Set in `.env.demo` as `https://karmyq.com`.
 - The `POST /auth/refresh` endpoint replaces the old access-token-based refresh that was exposed under the same path. Old clients that pass an access token in the body will get a 400 (refreshToken required).
 - DB migration required on deploy: `infrastructure/postgres/migrations/20260510-refresh-tokens.sql`.
+
+### Amendment (Sprint 164, 2027-01-02): rotation under a lock
+
+- A refresh token is now marked as used in the same statement that checks it, inside a transaction that holds the account row. Two refreshes with one token can no longer both succeed.
+- The replay rule above could not take effect before: a used token is also marked revoked, and the lookup left revoked tokens out. It works now. A used token that comes back within ten seconds is refused and revokes nothing, because two tabs can send the same one at the same moment. The web app's tabs take turns to refresh.
+- Lifetimes are unchanged. Membership tokens from community-service no longer start a seven-day life of their own: they copy the times of the token they are made from.
+- Access tokens from before `auth.users.sessions_valid_from` are refused in every service. See [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md).

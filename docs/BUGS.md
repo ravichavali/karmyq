@@ -3542,4 +3542,16 @@ Found while fixing BUG-153, and unchanged by it. Someone who belongs to both com
 
 ## BUG-157 · [2026-12-31] · open · A retried event can notify the same person twice
 
-The event queue runs a failed job again from its start (three attempts, `packages/shared/events/publisher.ts`). Handlers in `services/notification-service/src/events/subscriber.ts` that tell several people stop at the first failure, so the retry repeats the notice for those already told: `request_created` (members and matched providers) and `join_request_created` (admins). Sprint 163 fixed the four vote notices this way, as Sprint 132 did for `match_completed`: a line in `ONCE_PER` (`notificationService.ts`) and a loop that tries everyone. The others need a decision per type on what makes two notices the same one; a second join request after leaving is a new one, for example. See `docs/gotchas/a-failed-queue-job-runs-again-from-its-start.md`.
+The event queue runs a failed job again from its start (three attempts, `packages/shared/events/publisher.ts`). Handlers in `services/notification-service/src/events/subscriber.ts` that tell several people stop at the first failure, so the retry repeats the notice for those already told: `request_created` (members and matched providers) and `join_request_created` (admins). Sprint 163 fixed the four vote notices this way, as Sprint 132 did for `match_completed`: a line in `ONCE_PER` (`notificationService.ts`) and a loop that tries everyone. The others need a decision per type on what makes two notices the same one; a second join request after leaving is a new one, for example. Sprint 164 added `match_created`, `match_accepted` and `match_cancelled`, by their match. See `docs/gotchas/a-failed-queue-job-runs-again-from-its-start.md`.
+
+## BUG-158 · [2027-01-02] · fixed in Sprint 164 · No helper was ever reminded that it is time to leave
+
+The reminder job in `services/cleanup-service/src/jobs/matchReminderJob.ts` selected `m.requester_id` and the ask's title from `requests.matches`, which has neither. Every run failed in the database, the job caught the error and logged it, and no `match_reminder` was published. Its unit test answered for the database, so it passed. Found in Sprint 164 PR A while taking the title out of the job's payload.
+
+**Fixed (Sprint 164):** the requester comes from the ask, and the payload holds ids. Test against real SQL: `tests/integration/sprint-164-match-reminder.integration.test.ts`.
+
+## BUG-159 · [2027-01-02] · fixed in Sprint 164 · A refresh token that was used twice never ended the session
+
+ADR-052 says that a used refresh token that comes back revokes every token of that person. The lookup left revoked tokens out, and a used token is always revoked, so the rule was never reached. Two refreshes at the same moment could also both succeed, because the check and the mark were two statements. Found in Sprint 164 PR A while making a password reset end every session.
+
+**Fixed (Sprint 164):** the check and the mark are one statement under the account row's lock, and a token that comes back more than ten seconds after its use revokes the rest. Tests: `tests/integration/sprint-164-signing-out.integration.test.ts`.

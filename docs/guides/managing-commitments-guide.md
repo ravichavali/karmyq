@@ -61,8 +61,11 @@ When a match appears in "Needs Your Response":
 
 1. Read the request details on the card
 2. Click **Accept** to confirm you can help
-3. The card moves to "In Progress" and the requester is notified
+3. The card moves to "In Progress", and the requester gets a notice that you agreed to help, by email too if they get those
 4. Use the inline conversation to coordinate timing and logistics
+
+When you offer to help and the requester accepts, it is you who gets the notice. If an exchange in progress is cancelled, the other
+person is told in the app that one of their exchanges was cancelled, with a link to it and no reason.
 
 If you accept and then realize you can't follow through, tell the requester promptly in the inline conversation so they can find someone else. Reliability is your most visible reputation signal.
 
