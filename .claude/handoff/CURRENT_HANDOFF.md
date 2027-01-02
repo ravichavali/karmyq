@@ -6,7 +6,7 @@
 
 | Branch | State | Read |
 | --- | --- | --- |
-| `docs/sprint-164-basics-and-safety` | Planning. Codex rounds 1 (11 P1), 2 (6 P1) and 3 (4 P1) failed and are fixed; round 4, the last, is next. No build has started. | The specs and plans below |
+| `docs/sprint-164-basics-and-safety` | Planning. Four Codex rounds (11, 6, 4, then 1 P1), all findings fixed. Waiting for the maintainer to accept the plan at the hard cap and say start. No build has started. | The specs and plans below |
 | Sprint 163 PR B, only real controls | Not started. It gets its row and lane file when its branch is cut. | Sprint 163 section below |
 
 ## Sprint 164
@@ -22,7 +22,7 @@
 ### Quick Start
 
 1. Read this handoff. Before implementing, confirm the checkout (sprint-planning Step 5f rule 1).
-2. Do not build until Codex has passed the plan and the maintainer has said to start.
+2. Do not build until the maintainer has accepted the plan (four Codex rounds, hard cap) and said to start.
 3. Reuse the PR's task branch if one exists; otherwise `git fetch origin`, then `git switch -c feature/sprint-164-<slug>` from this planning branch's reviewed head with live `origin/master` merged in. Never branch from a stale local master.
 4. Open that PR's plan and invoke `superpowers:subagent-driven-development` (or `superpowers:executing-plans`).
 5. After every group of at most 3 tasks, and before any long suite or review, commit and update the PR's lane file (task, state, SHA, evidence, what you are waiting for).
@@ -94,7 +94,7 @@
 - Codex round 1 at `6b418636`: FAIL, 11 P1 and 1 P2, all confirmed and fixed. Each finding's rule, sweep and fix is in the planning-review table of the spec it belongs to.
 - Codex round 2 at `888b399a`: FAIL, 6 P1 and 1 P2, all confirmed and fixed, recorded in the same tables.
 - Codex round 3 at `595bc5e0`: FAIL, 4 P1, all confirmed and fixed, recorded in the same tables.
-- Codex round 4: not run yet. It is the hard cap: a P1 there goes to the maintainer with a recommendation, not to a round 5 (Step 5c).
+- Codex round 4 at `8287740b`: FAIL, 1 P1 (the deletion-progress table had no inventory outcome), confirmed and fixed. This is the hard cap (Step 5c), so the last fix has not been reviewed by Codex; PR B's review covers it. The maintainer decides whether the build starts.
 
 ## Sprint 163, what is left
 
