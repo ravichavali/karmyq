@@ -15,6 +15,7 @@
   Operator's page: `docs/PRODUCTION_DEPLOYMENT.md`, "Email".
 - **Switches.** `src/services/preferences.ts` is the one reader. A general switch that is off can't be turned on by a setting
   for one event. Email is TRUE by default. `POST /notifications/email-off` turns email off with the key from an email, no sign-in.
+  An email that is leaving holds the member's switches (`holdSwitches`), so a press of "off" waits for it and none leaves after.
 - **Delivery.** SSE, Expo push and email reach a person only through the shared `deliver()`. `src/lib/expoPush.ts` exports one
   function, `sendPush({ recipient, actor, title, body, data, stillTrue })`.
 - **Notices.** `createNotification` stores the notice and queues its email in one transaction. A template says whether it

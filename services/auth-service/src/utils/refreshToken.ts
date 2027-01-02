@@ -41,7 +41,7 @@ export async function refreshTokenOwner(q: TxQuery, rawToken: string): Promise<s
 export async function claimRefreshToken(q: TxQuery, userId: string, rawToken: string): Promise<boolean> {
   const tokenHash = hashToken(rawToken);
   const claimed = await q(
-    `UPDATE auth.refresh_tokens SET used_at = now(), revoked = TRUE
+    `UPDATE auth.refresh_tokens SET used_at = clock_timestamp(), revoked = TRUE
      WHERE token_hash = $1 AND user_id = $2 AND used_at IS NULL AND NOT revoked AND expires_at > now()
      RETURNING id`,
     [tokenHash, userId]

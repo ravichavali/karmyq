@@ -15,9 +15,9 @@ const db: TxQuery = query;
 /** An address as it is compared: in any case, and without the spaces that an old phone sign-up may have stored. Indexed. */
 export const COMPARED = 'lower(btrim(email))';
 
-/** Two requests for one address, whatever its case, take turns until the transaction ends. */
+/** Two requests for one address, compared as above, take turns until the transaction ends. */
 export async function withAddressLock(q: TxQuery, address: string): Promise<void> {
-  await q("SELECT pg_advisory_xact_lock(hashtextextended('account-address:' || lower($1), 0))", [address]);
+  await q("SELECT pg_advisory_xact_lock(hashtextextended('account-address:' || lower(btrim($1)), 0))", [address]);
 }
 
 /** The account that signs in with this address: the exact spelling, or any case when only one account has it. */

@@ -186,6 +186,18 @@ describe('a refresh token is used once', () => {
     expect((await refresh(winner.refreshToken)).status).toBe(200);
   });
 
+  it('a refresh that had to wait counts from when it used the token, not from when it began', async () => {
+    const id = await person();
+    const { refreshToken } = (await signIn(id)).body.data;
+    let waited: Date | undefined;
+    const done = await crossing(pool, (client) => client.query('SELECT 1 FROM auth.users WHERE id=$1 FOR UPDATE', [id]),
+      () => refresh(refreshToken),
+      { meanwhile: async () => { waited = (await q('SELECT clock_timestamp() AS at')).rows[0].at; } });
+    expect(done.status).toBe(200);
+    const { rows: [{ late }] } = await q('SELECT used_at >= $2 AS late FROM auth.refresh_tokens WHERE token_hash=$1', [sha256(refreshToken), waited]);
+    expect(late).toBe(true); // or a second tab's refresh would look like a thief's, ten seconds after the wait began
+  });
+
   it('one that is used again later is a copy in other hands: every session of the account ends', async () => {
     const id = await person();
     const { refreshToken } = (await signIn(id)).body.data;

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import { neverWriteTo, type Query } from '@karmyq/shared';
-import { allowsActivityEmail } from '../services/preferences';
+import { allowsActivityEmail, holdSwitches } from '../services/preferences';
 import type { MailSettings } from './settings';
 
 /** Every kind of email. The database holds the same list (email_outbox_kind_check), so no other kind can be queued. */
@@ -94,6 +94,7 @@ async function activityMessage(
   q: Query, row: OutboxRow & { kind: ActivityKind }, account: Account, { site }: MailSettings
 ): Promise<EmailMessage> {
   if (!account.email_confirmed_at) throw new Dropped('not_confirmed');
+  const offKey = await holdSwitches(q, row.user_id);
   if (!(await allowsActivityEmail(q, row.user_id, row.kind))) throw new Dropped('switched_off');
   const { rows: [subject] } = await q(SUBJECT, [row.subject_id]);
   if (!subject || !STILL_TRUE[row.kind].includes(subject.status)) throw new Dropped('no_longer_true');
@@ -104,17 +105,13 @@ async function activityMessage(
   const name = oneLine(other.name);
   const ask = subject.is_directed ? `${mine ? 'your' : 'their'} private ask` : `“${oneLine(subject.title)}”`;
 
-  await q('INSERT INTO notifications.global_preferences (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING', [row.user_id]);
-  const { rows: [{ email_off_key }] } =
-    await q('SELECT email_off_key FROM notifications.global_preferences WHERE user_id = $1', [row.user_id]);
-
   const url = `${site}/requests/${subject.ask_id}`;
   const words = row.kind === 'offer_received'
     ? { subject: 'Someone offered to help you', line: `${name} offered to help with ${ask}.`, link: 'See the offer' }
     : mine
       ? { subject: 'Someone will help you', line: `${name} agreed to help with ${ask}.`, link: 'See the exchange' }
       : { subject: 'Your offer was accepted', line: `${name} accepted your offer to help with ${ask}.`, link: 'See the exchange' };
-  return { to: account.email, subject: words.subject, lines: [words.line, { text: words.link, url }], offKey: email_off_key };
+  return { to: account.email, subject: words.subject, lines: [words.line, { text: words.link, url }], offKey };
 }
 
 /** A name or a title goes into one line, whatever was typed. */

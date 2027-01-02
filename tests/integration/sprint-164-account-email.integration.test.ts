@@ -608,6 +608,33 @@ describe('the delivery gate', () => {
     for (const { raw } of mailTo(id)) expect(raw).not.toMatch(/^RSET/m);
   });
 
+  it('a press of the off link waits for an email that is leaving, and none leaves after it', async () => {
+    const [asker, helper] = [await person(), await person()];
+    const { match } = await exchange(asker, helper);
+    await queueActivityEmail(q, asker, 'offer_received', match);
+    await q('INSERT INTO notifications.global_preferences(user_id) VALUES($1) ON CONFLICT DO NOTHING', [asker]);
+    const { rows: [{ email_off_key: key }] } = await q('SELECT email_off_key FROM notifications.global_preferences WHERE user_id=$1', [asker]);
+    mail.answer = (command) => (command === 'DATA_END' ? 'hang' : undefined);
+    const sending = sendDue(lease);
+    await until(() => mail.named.length === 1);
+    const order: string[] = [];
+    const off = notification.post(`/notifications/email-off?key=${key}`).then(() => order.push(`off, ${mailTo(asker).length} sent`));
+    await until(waiting);
+    expect(order).toEqual([]);
+    mail.answer = () => undefined;
+    mail.letGo();
+    await Promise.all([sending, off]);
+    expect(order).toEqual(['off, 1 sent']);
+
+    // The other way round: the press came first, and the email that waited for it isn't sent.
+    await q("UPDATE notifications.email_outbox SET state='queued', sent_at=NULL, next_attempt_at=now() WHERE user_id=$1", [asker]);
+    await q('UPDATE notifications.global_preferences SET email_enabled=TRUE WHERE user_id=$1', [asker]);
+    await crossing(pool, (client) => client.query('UPDATE notifications.global_preferences SET email_enabled=FALSE WHERE email_off_key=$1', [key]),
+      () => sendDue(lease));
+    expect(mailTo(asker)).toHaveLength(1);
+    expect(await outbox(asker)).toMatchObject([{ state: 'dropped', last_error: 'switched_off' }]);
+  });
+
   it('sends nothing once the other change has committed', async () => {
     const [asker, helper] = [await person(), await person()];
     const { match } = await exchange(asker, helper);
