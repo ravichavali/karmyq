@@ -45,7 +45,7 @@ export async function initEventSubscriber() {
   try {
     // Process match_completed events
     const handleCompletion = async (job: Queue.Job) => {
-      console.log('Processing match_completed event:', job.data);
+      console.log(`Processing match_completed, job ${job.id}`);
 
       // Extract payload from the event wrapper
       const { payload } = job.data;

@@ -500,6 +500,7 @@ export default function ProfilePage() {
                 <div>
                   <label className="text-sm font-medium text-text-subtle">Email</label>
                   <p className="text-text">{user.email}</p>
+                  <Link href="/settings/account" className="text-sm text-primary hover:underline">Email and account settings</Link>
                 </div>
                 <div>
                   <label className="text-sm font-medium text-text-subtle">Bio</label>

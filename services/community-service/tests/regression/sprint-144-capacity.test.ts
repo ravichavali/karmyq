@@ -50,7 +50,7 @@ const JOINER = 'bbbbbbbb-1440-4000-8000-00000000000b';
 function app(userId: string) {
   const a = express();
   a.use(express.json());
-  a.use((req: any, _res, next) => { req.user = { userId, email: `${userId}@test.invalid`, communities: [] }; next(); });
+  a.use((req: any, _res, next) => { req.user = { userId, email: `${userId}@test.invalid`, communities: [], iat: 1000, exp: 5_000_000_000 }; next(); });
   a.use('/communities', communitiesRouter);
   a.use('/communities', membersRouter);
   return a;

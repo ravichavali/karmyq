@@ -8,6 +8,7 @@
 **Amended by**: [ADR-102](ADR-102-live-membership-authorization.md) (2026-10-22): authorization re-derives the role from
 live membership (`communities.members`); the `communities` claim is a hint only. The *Authorization Pattern* below and
 the "no database lookup per request" consequence no longer hold for authorization decisions.
+**Amended**: 2027-01-02 (Sprint 164): every request also checks the token against its account, so "stateless" no longer holds for signing in either ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md))
 **Deciders**: Development Team
 **Related**: docs/MULTI_TENANT_GUIDE.md, ADR-003 (Multi-Tenant RLS)
 
@@ -19,7 +20,7 @@ Why it matters: one account can belong to many communities, with a different rol
 
 What it means for you: when the record was written, a role change needed a new token, so you had to sign out and in. It also names a risk. A stolen token would open all your communities.
 
-Does it still hold? The record is marked Implemented. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed how it is used. Access decisions now re-check your current membership live, and the token's list is only a hint. The record's own amendment note says its Authorization Pattern and its "no database lookup" benefit no longer hold for those decisions. So a role change takes effect on your next request. ADR-102 also says the token keeps only your 15 most recently joined communities. [ADR-105](ADR-105-platform-admin-role.md), also Implemented, leaves the token's list unchanged. It makes platform admin a separate granted role, so an admin role in your token never makes you a platform admin. We found no other later record that changes this one.
+Does it still hold? The record is marked Implemented. Parts of this record no longer match the code; they are listed for review in [IDEAS.md](../IDEAS.md). [ADR-102](ADR-102-live-membership-authorization.md), dated later and Implemented, changed how it is used. Access decisions now re-check your current membership live, and the token's list is only a hint. So a role change takes effect on your next request. ADR-102 also says the token keeps only your 15 most recently joined communities. [ADR-105](ADR-105-platform-admin-role.md), also Implemented, leaves the token's list unchanged. It makes platform admin a separate granted role, so an admin role in your token never makes you a platform admin. [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md), Accepted, also checks each token against its account, so a password reset ends every token you had.
 
 ## For builders
 

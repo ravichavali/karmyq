@@ -24,6 +24,7 @@ import { announcementsSent } from './events/votes';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import {
   authMiddleware,
+  installLiveAccountCheck,
   optionalAuthMiddleware,
   optionalTenantMiddleware,
   dbContextMiddleware,
@@ -223,6 +224,8 @@ async function start() {
   try {
     const dbTimer = logger.timer('database_connection');
     await initDatabase();
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     dbTimer();
     logger.info('Database connected successfully');
 

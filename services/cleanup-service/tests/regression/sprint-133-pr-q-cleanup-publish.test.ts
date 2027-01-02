@@ -30,11 +30,11 @@ it('expireDibs publishes dibs_expired through the router after commit', async ()
 
 it('sendMatchReminders publishes match_reminder through the router', async () => {
   const at = new Date('2026-10-15T10:00:00Z');
-  mockPoolQuery.mockResolvedValue({ rows: [{ id: 'm1', responder_id: 'h', requester_id: 'q', scheduled_at: at, travel_time_minutes: 10, title: 'T', request_type: 'ride', payload: { a: 1 } }] });
+  mockPoolQuery.mockResolvedValue({ rows: [{ id: 'm1', responder_id: 'h', requester_id: 'q', request_id: 'r', scheduled_at: at, travel_time_minutes: 10, request_type: 'ride' }] });
   mockPublish.mockResolvedValue({ id: 'job' });
   await sendMatchReminders();
   expect(mockPublish).toHaveBeenCalledWith('match_reminder', {
-    match_id: 'm1', responder_id: 'h', requester_id: 'q', request_title: 'T', request_type: 'ride',
-    scheduled_at: at, travel_time_minutes: 10, payload: { a: 1 },
+    match_id: 'm1', responder_id: 'h', requester_id: 'q', request_id: 'r', request_type: 'ride',
+    scheduled_at: at, travel_time_minutes: 10,
   });
 });

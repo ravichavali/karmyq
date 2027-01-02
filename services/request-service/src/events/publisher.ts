@@ -1,4 +1,4 @@
-import { createPublisher } from '@karmyq/shared';
+import { createPublisher, EventPayload } from '@karmyq/shared';
 import { publishDirectedNotification, startDirectedNotificationRelay } from './directedNotifications';
 import { publishCompletionEvent, startCompletionDelivery } from './completionEvents';
 
@@ -8,8 +8,8 @@ export async function initEventPublisher() {
   startDirectedNotificationRelay();
   startCompletionDelivery();
 }
-export async function publishEvent(type: string, payload: any) {
-  if (type === 'directed_request_created') return publishDirectedNotification(payload);
-  if (type === 'match_completed') return publishCompletionEvent(payload);
+export async function publishEvent<Name extends string>(type: Name, payload: EventPayload<Name>) {
+  if (type === 'directed_request_created') return publishDirectedNotification(payload as EventPayload<'directed_request_created'>);
+  if (type === 'match_completed') return publishCompletionEvent(payload as EventPayload<'match_completed'>);
   return shared.publishEvent(type, payload);
 }

@@ -81,7 +81,7 @@ describe('Sprint 132 PR C directed borrow audience', () => {
     expect(row).toMatchObject({ is_directed: true, directed_to_user_id: O, directed_to_community_id: null, inventory_item_id: item, request_type: 'borrow', category: 'borrow', payload: { item_category: 'tools', duration_days: 3, condition_min: 'good' } });
     expect((await pool.query('SELECT community_id FROM requests.request_communities WHERE request_id=$1', [ask])).rows.map((r) => r.community_id)).toEqual([C]);
     const outbox = (await pool.query('SELECT payload FROM inventory.borrow_notification_outbox WHERE request_id=$1', [ask])).rows[0];
-    expect(outbox.payload).toMatchObject({ request_id: ask, requester_id: R, recipient_user_ids: [O], inventory_item_id: item });
+    expect(outbox.payload).toEqual({ request_id: ask, requester_id: R, inventory_item_id: item }); // ids only (Sprint 164)
   });
   it('reuses one open ask on a resend, retaining its original terms and attribution', async () => {
     const again = await borrow(item); expect(again.status).toBe(201); expect(again.body.data.id).toBe(ask);

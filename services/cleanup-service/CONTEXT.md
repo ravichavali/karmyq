@@ -17,6 +17,9 @@ Changes below.
 
 ## Recent Changes
 
+- **2027-01-02 (Sprint 164 PR A, BUG-158):** match reminders go out. The job's query named two columns that `requests.matches`
+  doesn't have, so every run failed and was only logged. `match_reminder` now carries ids, and notification-service looks the
+  title up. Test against real SQL: root `tests/integration/sprint-164-match-reminder.integration.test.ts`.
 - **2026-12-12 (Sprint 153, D7, BUG-126 fixed; pending deploy)**: the manual job routes act on the whole platform,
   so they now require a live platform admin (ADR-105), read from `auth.platform_admins` on every call; a community
   admin is refused. Test: `tests/regression/sprint-153-platform-admin-jobs.test.ts`.

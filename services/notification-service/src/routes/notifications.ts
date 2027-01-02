@@ -1,4 +1,6 @@
 import { Router, Request, Response } from 'express';
+import { deliver } from '@karmyq/shared';
+import pool from '../database/db';
 import {
   getUserNotifications,
   getUnreadCount,
@@ -11,6 +13,7 @@ import {
 } from '../services/notificationService';
 import type { SSEAuthenticatedRequest } from '../middleware/sseAuth';
 import { RouteParams, AuthenticatedRequest } from '@karmyq/shared/middleware/auth';
+import { watchLiveAccount } from '@karmyq/shared/middleware';
 import { sendForbidden } from '@karmyq/shared/utils/response';
 
 const router = Router();
@@ -58,22 +61,34 @@ export const sseHandler = (req: SSEAuthenticatedRequest, res: Response) => {
   // Send initial connection message
   res.write('data: {"type":"connected"}\n\n');
 
-  // Listen for notifications for this user
-  const notificationHandler = (data: any) => {
-    if (data.user_id === userId) {
-      res.write(`data: ${JSON.stringify(data.notification)}\n\n`);
-    }
+  // A notice for this user was stored. It is read again and written under the delivery gate's locks, so one that has been
+  // taken back since, or may no longer reach them, is not shown (Sprint 164).
+  const notificationHandler = (data: { user_id: string; notification: { id: string; data?: { actor_id?: string } } }) => {
+    if (data.user_id !== userId) return;
+    deliver(pool, {
+      channel: 'live',
+      recipient: userId,
+      actor: data.notification.data?.actor_id ?? null,
+      load: async (q) => (await q(
+        'SELECT * FROM notifications.notifications WHERE id = $1 AND user_id = $2 FOR SHARE', [data.notification.id, userId]
+      )).rows[0],
+    }, (notification) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(notification)}\n\n`); })
+      .catch((error) => console.error(`Live notice ${data.notification.id} was not shown:`, error));
   };
 
   notificationEmitter.on('notification', notificationHandler);
 
   // Send heartbeat every 30 seconds to keep connection alive
   const heartbeat = setInterval(() => {
-    res.write(': heartbeat\n\n');
+    if (!res.writableEnded) res.write(': heartbeat\n\n');
   }, 30000);
+
+  // Signed out everywhere, or the account is gone: an open stream ends too, within a minute (Sprint 164).
+  const stopWatching = watchLiveAccount(req.user!, () => res.end());
 
   // Clean up on client disconnect
   req.on('close', () => {
+    stopWatching();
     notificationEmitter.removeListener('notification', notificationHandler);
     clearInterval(heartbeat);
     console.log(`SSE connection closed for user ${userId}`);

@@ -37,11 +37,19 @@ export interface NotificationTemplate {
   body: (data: any) => string;
   icon?: string;
   ctaLabel: string; // Action button text (e.g., "View Offer", "Rate & vouch")
+  /**
+   * Whether its words name a person. Then the notice also stores that person's id, as `data.actor_id`: a later erasure
+   * or block finds it by that (Sprint 164).
+   */
+  names: 'actor' | 'nobody';
+  /** The ids of what its words quote: an ask's title, a review, a join message. Stored for the same reason. */
+  quotes: readonly ('request_id' | 'review_id' | 'membership_id')[];
   actionUrl: (data: any) => string;
+  /** `email` decides nothing: an email is queued only by naming its kind (src/email/messages.ts). Always false. */
   channels: {
     in_app: boolean;
     push: boolean;
-    email: boolean;
+    email: false;
   };
 }
 
@@ -60,6 +68,7 @@ const proposalUrl = (communityId: string, section: 'split' | 'fusion', proposalI
 export const notificationTemplates: Record<NotificationType, NotificationTemplate> = {
   directed_request_created: {
     type: 'directed_request_created', priority: 'medium',
+    names: 'actor', quotes: ['request_id'],
     title: (data) => `${data.requester_name} asked to borrow your ${data.request_title.replace(/^Ask to borrow /, '')}`,
     body: () => 'A private ask is waiting for your response.',
     icon: 'handshake', ctaLabel: 'View private ask',
@@ -68,6 +77,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
   },
   match_created: {
     type: 'match_created',
+    names: 'actor', quotes: ['request_id'],
     priority: 'high',
     title: (data) => 'New Match for Your Request',
     body: (data) => `${data.responder_name} wants to help with "${data.request_title}"`,
@@ -79,9 +89,14 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   match_accepted: {
     type: 'match_accepted',
+    names: 'actor', quotes: ['request_id'],
     priority: 'high',
-    title: (data) => 'Your Offer Was Accepted!',
-    body: (data) => `${data.requester_name} accepted your offer to help with "${data.request_title}"`,
+    // Whoever pressed accept knows. For an offer that is the person who asked, so the helper hears; for a match that an
+    // admin proposed it is the helper, so the person who asked hears.
+    title: (data) => (data.recipient_helps ? 'Your offer was accepted' : 'Someone will help you'),
+    body: (data) => (data.recipient_helps
+      ? `${data.actor_name} accepted your offer to help with "${data.request_title}"`
+      : `${data.actor_name} agreed to help with "${data.request_title}"`),
     icon: 'check-circle',
     ctaLabel: 'View Details',
     actionUrl: (data) => `/requests/${data.request_id}`,
@@ -90,6 +105,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   match_completed: {
     type: 'match_completed',
+    names: 'nobody', quotes: ['request_id'],
     priority: 'medium',
     title: (data) => 'Exchange completed',
     // Sprint 134 PR B: both participants get this; the request page offers a private rating and a vouch.
@@ -102,9 +118,11 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   match_cancelled: {
     type: 'match_cancelled',
+    names: 'nobody', quotes: [],
     priority: 'medium',
-    title: (data) => 'Match Cancelled',
-    body: (data) => `The match for "${data.request_title}" has been cancelled`,
+    // The same words whoever or whatever cancelled it, with no name and no title: a difference would give the cause away.
+    title: () => 'An exchange was cancelled',
+    body: () => 'One of your exchanges was cancelled.',
     icon: 'x-circle',
     ctaLabel: 'View Request',
     actionUrl: (data) => `/requests/${data.request_id}`,
@@ -113,6 +131,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   karma_awarded: {
     type: 'karma_awarded',
+    names: 'nobody', quotes: [],
     priority: 'low',
     title: (data) => 'Karma Earned!',
     body: (data) => `You earned ${data.points} karma points for ${data.reason}`,
@@ -124,6 +143,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   karma_milestone: {
     type: 'karma_milestone',
+    names: 'nobody', quotes: [],
     priority: 'medium',
     title: (data) => 'Karma Milestone Reached!',
     body: (data) => `Congratulations! You've reached ${data.total_karma} total karma points`,
@@ -135,6 +155,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   new_request: {
     type: 'new_request',
+    names: 'actor', quotes: ['request_id'],
     priority: 'medium',
     title: (data) => 'New Request — Can You Help?',
     body: (data) => `${data.requester_name}: "${data.request_title}"`,
@@ -146,6 +167,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   request_responded: {
     type: 'request_responded',
+    names: 'actor', quotes: ['request_id'],
     priority: 'high',
     title: (data) => 'Someone Responded to Your Request',
     body: (data) => `${data.responder_name} responded to "${data.request_title}"`,
@@ -157,6 +179,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   message_received: {
     type: 'message_received',
+    names: 'actor', quotes: [],
     priority: 'high',
     title: (data) => `New Message from ${data.sender_name}`,
     body: (data) => data.message_preview || 'You have a new message',
@@ -168,17 +191,19 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   community_invite: {
     type: 'community_invite',
+    names: 'actor', quotes: [],
     priority: 'medium',
     title: (data) => 'Community Invitation',
     body: (data) => `${data.inviter_name} invited you to join "${data.community_name}"`,
     icon: 'users',
     ctaLabel: 'View Invite',
     actionUrl: (data) => `/communities/${data.community_id}/invite`,
-    channels: { in_app: true, push: true, email: true },
+    channels: { in_app: true, push: true, email: false },
   },
 
   join_request: {
     type: 'join_request',
+    names: 'actor', quotes: ['membership_id'],
     priority: 'high',
     title: (data) => 'New Join Request',
     body: (data) => `${data.user_name} wants to join "${data.community_name}"${data.message ? `: ${data.message}` : ''}`,
@@ -190,6 +215,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   norm_proposed: {
     type: 'norm_proposed',
+    names: 'actor', quotes: [],
     priority: 'low',
     title: (data) => 'New Norm Proposed',
     body: (data) => `${data.proposer_name} proposed a new norm in "${data.community_name}"`,
@@ -201,6 +227,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   feedback_received: {
     type: 'feedback_received',
+    names: 'actor', quotes: [],
     priority: 'medium',
     title: (data) => 'New Feedback Received',
     body: (data) => `${data.from_user_name} left you feedback (${data.rating}/5 stars)`,
@@ -211,6 +238,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
   },
   match_reminder: {
     type: 'match_reminder',
+    names: 'nobody', quotes: ['request_id'],
     priority: 'high',
     title: (data) => `Time to leave — ${data.request_title || 'your commitment'}`,
     body: (data) => {
@@ -229,6 +257,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   preferred_provider_selected: {
     type: 'preferred_provider_selected',
+    names: 'actor', quotes: ['request_id'],
     priority: 'high',
     title: (_data: any) => 'You were pre-selected',
     body: (data: any) =>
@@ -241,6 +270,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   provider_request_matched: {
     type: 'provider_request_matched',
+    names: 'actor', quotes: ['request_id'],
     priority: 'high',
     title: (data) => `New ${data.service_type ?? 'help'} request — can you help?`,
     body: (data) => `${data.requester_name} needs help with: "${data.request_title}"`,
@@ -252,6 +282,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   provider_review_received: {
     type: 'provider_review_received',
+    names: 'actor', quotes: ['review_id'],
     priority: 'medium',
     title: (_data: any) => 'You received a new review',
     body: (data) => `${data.reviewer_name} left you a ${data.rating}-star review: "${data.review_excerpt}"`,
@@ -263,6 +294,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   dibs_submitted: {
     type: 'dibs_submitted',
+    names: 'actor', quotes: [],
     priority: 'high',
     title: (_data: any) => 'Someone wants your help first',
     body: (data: any) => data.message ?? `${data.requester_name} wants your help first — respond before time runs out`,
@@ -274,6 +306,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   dibs_accepted: {
     type: 'dibs_accepted',
+    names: 'actor', quotes: [],
     priority: 'high',
     title: (_data: any) => 'Dibs accepted!',
     body: (data: any) => data.message ?? `${data.provider_name} accepted your dibs request`,
@@ -285,6 +318,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   dibs_declined: {
     type: 'dibs_declined',
+    names: 'actor', quotes: [],
     priority: 'medium',
     title: (_data: any) => 'Provider passed on your dibs',
     body: (data: any) => data.message ?? `${data.provider_name} passed — your request is now public`,
@@ -298,6 +332,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
   // is, and never what the result will be (Sprint 163).
   split_vote_started: {
     type: 'split_vote_started',
+    names: 'nobody', quotes: [],
     priority: 'high',
     title: (data) => `Vote open: should ${data.community_name} split?`,
     body: (data) => `A vote has started on splitting into "${data.group_a_name}" and "${data.group_b_name}". ${voteBy(data.voting_ends_at)}`,
@@ -309,6 +344,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   split_vote_closed: {
     type: 'split_vote_closed',
+    names: 'nobody', quotes: [],
     priority: 'medium',
     title: (data) => `The split vote in ${data.community_name} did not pass`,
     body: (data) => `Voting closed — rejected. The split into "${data.group_a_name}" and "${data.group_b_name}" did not pass by ${utcTime(data.voting_ends_at)}.`,
@@ -320,6 +356,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   fusion_vote_started: {
     type: 'fusion_vote_started',
+    names: 'nobody', quotes: [],
     priority: 'high',
     title: (_data: any) => 'Fusion vote is open',
     body: (data: any) => `Your community is voting on merging to form "${data.merged_community_name}". ${voteBy(data.voting_ends_at)}`,
@@ -331,6 +368,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   fusion_vote_closed: {
     type: 'fusion_vote_closed',
+    names: 'nobody', quotes: [],
     priority: 'medium',
     title: (_data: any) => 'Fusion vote did not pass',
     body: (data: any) => `Voting closed — rejected. The merge into "${data.merged_community_name}" did not pass by ${utcTime(data.voting_ends_at)}.`,
@@ -342,6 +380,7 @@ export const notificationTemplates: Record<NotificationType, NotificationTemplat
 
   dibs_expired: {
     type: 'dibs_expired',
+    names: 'nobody', quotes: [],
     priority: 'medium',
     title: (_data: any) => 'Dibs window closed',
     body: (data: any) => data.message ?? 'Your dibs window closed — your request is now public',

@@ -1,8 +1,28 @@
 # @karmyq/shared — Context
 
-**Last Updated**: 2026-10-26 (Sprint 134 PR X zod 4.6.6)
+**Last Updated**: 2027-01-02 (Sprint 164 PR A: live account check, delivery gate, ids-only jobs)
 
 Shared TypeScript library consumed by all Karmyq services and frontend apps.
+
+---
+
+## Live accounts, the delivery gate and ids-only jobs (Sprint 164, ADR-115)
+
+- **`middleware/liveAccount.ts`.** A signature no longer makes a token good by itself. `authMiddleware` and the other token readers go
+  through `verifyLiveToken` or `verifyRequestToken`, which read the account row and refuse a token from before
+  `auth.users.sessions_valid_from` with `SessionEndedError` (401). Every service calls `installLiveAccountCheck(query)` at
+  start-up; without it all tokens are refused, except under `NODE_ENV=test`. A failed lookup is a 500. `watchLiveAccount` asks
+  again each minute for a socket or a stream. `middleware/tokens.ts` holds the signing keys and `tokenRefusal(error)`.
+  Gate: root `tests/regression/sprint-164-session-gates.test.ts` (no other `jwt.verify`, and a closed list of who issues tokens).
+- **`src/delivery/deliver.ts`, `deliver(pool, { channel, recipient, actor, load }, handOver)`.** The only way a live notice, push, email or
+  chat message reaches a person. It locks both accounts, runs `load` under the locks, and hands over before it commits. `actor`
+  is required; `null` says that nobody is named. Email and push go one at a time and are cut off after ten seconds.
+  Gate: root `tests/regression/sprint-164-delivery-gate.test.ts`.
+- **`events/payloads.ts`.** `EVENT_PAYLOADS` lists the fields that a job of each queued event may carry. `publishEvent` and the dedicated
+  queues send `queuedPayload(event, payload)`: outside production an unlisted field throws, in production it is left out and its name
+  logged. `forgetOldJobs(name, finished)` removes finished jobs that hold more. Gate: root `tests/regression/sprint-164-ids-only-jobs.test.ts`.
+- **`utils/mailAddress.ts`, `isSimulatedAddress`.** Addresses of demo and test accounts, which never get an email.
+- `utils/logger.ts` logs the names of query parameters, never their values.
 
 ---
 
@@ -140,7 +160,8 @@ Root exports from `events/routes.ts` and `events/consumer.ts`:
 - Sprint 134 PR L (BUG-068): `interaction_feedback_submitted` is retired, so `EVENT_CONSUMERS` is `['notification']`;
   reputation consumes only its dedicated queues.
 - Sprint 150: the unpublished `karma_awarded` route and its dormant notification handler are retired. Notification now
-  has sixteen routed events. The template and notification type remain; they do not constitute an event subscription.
+  had sixteen routed events after it, and has twenty since Sprint 164 (`match_accepted`, `match_cancelled`). The template and
+  notification type remain; they do not constitute an event subscription.
 - Types: `EventHandler`, `EventConsumer`.
 
 Each consumer queue is opened lazily on the first publish to it (`initEventPublisher` only records `REDIS_URL`).

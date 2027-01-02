@@ -1,14 +1,16 @@
 # Sprint 163 PR C — votes that end
 
-**State:** built, tested and self-reviewed; its PR and GitHub Codex review come next (the PR's Review packet holds the live state). Claude owns this lane only.
+**State:** merged and deployed. [PR #380](https://github.com/ravichavali/karmyq/pull/380) went to master as squash `8801743e` on 2026-12-30 (v11.133.8), an admin merge on the maintainer's explicit word. Every CI job on that commit passed, Deploy to Demo succeeded and its health check passed for every service. (Dependabot's own update job for `glob` failed on the same commit; it is not part of the pipeline.)
 **Base:** `docs/sprint-163-build-start` at `5d33210af0f05dccaa6848e5b683860d30293ad2`: the reviewed planning head plus master `891ed622` (v11.133.7) and the lane table. This lane's version is v11.133.8, unless A merges first.
 **Branch:** `feature/sprint-163-votes-that-end`.
 
 ## Quick Start
 
-1. Read this lane, [C spec](../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md), [C plan](../../docs/superpowers/plans/2026-12-30-sprint-163-c-votes-that-end.md), and the active router. Confirm live master and PR state.
-2. Reuse the branch if present; otherwise cut it from the base above. Invoke `superpowers:subagent-driven-development` or `superpowers:executing-plans`.
-3. Tasks 1 to 10 of the C plan are done. Next: Task 11 (PR and review). Read the PR for the open round, then answer each finding under Steps 5d to 5f.
+1. Nothing is left to build here. [C spec](../../../docs/superpowers/specs/2026-12-30-sprint-163-c-votes-that-end-design.md), [C plan](../../../docs/superpowers/plans/2026-12-30-sprint-163-c-votes-that-end.md); the Validation ledger and Review packet are in the pull request.
+2. **PR A (#379) merges second:** follow "For the second of A and C to merge" below.
+3. **Screens:** not checked yet. The maintainer has no local environment (said 2026-12-30), so the pull request's steps, which need a local database, don't apply. The check runs on the demo in two test communities: an open split vote, a declined merge, a failed vote while offline, and the closing itself seven days after the votes open.
+4. **Maintainer, to decide:** BUG-156 (how a merge counts a member of both communities, and votes of members who left). **Follow-ups:** BUG-157 (other notices that a retried event can repeat); the admin role check inside `executeSplit`'s transaction, if PR A did not add it.
+5. This record rides with the next Sprint 163 branch. A docs-only push to master would deploy again.
 
 ## Ownership and boundaries
 
@@ -35,7 +37,7 @@ Take live master with a merge commit, combine A's role gate with C's proposal bl
 1. The page's `refetchCommunity` dropped the option of a refresh nobody asked for, so an automatic one that failed offline replaced the page with an error.
 2. A vote's notice was sent again to members already told when its queue job was retried. New gotcha; siblings on master are BUG-157.
 
-The rule, sweep and check for each are in the PR's Review packet. Round 2 reads only the changes since `1186002a`.
+The rule, sweep and check for each are in the PR's Review packet. Round 2 read only the changes since `1186002a`, at `c961e7cd`: PASS, no findings.
 
 ## Review packet and verification
 

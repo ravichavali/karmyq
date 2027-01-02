@@ -45,7 +45,7 @@ it('creates a directed borrow with exact payload, target and one attribution com
   expect(params.map((p: any) => { try { return JSON.parse(p); } catch { return null; } })).toContainEqual({ item_category: 'tools', duration_days: 3, condition_min: 'good' });
   const links = mockQuery.mock.calls.filter(([s]) => s.includes('INSERT INTO requests.request_communities'));
   expect(links).toHaveLength(1); expect(links[0][1]).toEqual([ASK, C]);
-  expect(mockPublish.mock.calls).toEqual([['directed_request_created', { request_id: ASK, requester_id: R, recipient_user_ids: [O], title: 'Ask to borrow Ladder', inventory_item_id: I }]]);
+  expect(mockPublish.mock.calls).toEqual([['directed_request_created', { request_id: ASK, requester_id: R, inventory_item_id: I }]]);
 });
 it('targets live admins for community property and excludes the requester from recipients', async () => {
   mockQuery.mockImplementation(async (sql: string) => {
@@ -56,7 +56,8 @@ it('targets live admins for community property and excludes the requester from r
     return { rows: [{ user_id: R }, { user_id: O }], rowCount: 2 };
   });
   expect((await request(app()).post(`/requests/inventory/items/${I}/borrow`).send(body)).status).toBe(201);
-  expect(mockPublish.mock.calls[0][1].recipient_user_ids).toEqual([O]);
+  // Who it is for is read again at delivery (notification-service), so the job names nobody (Sprint 164).
+  expect(Object.keys(mockPublish.mock.calls[0][1]).sort()).toEqual(['inventory_item_id', 'request_id', 'requester_id']);
   const insert = mockQuery.mock.calls.find(([s]) => s.includes('INSERT INTO requests.help_requests'))!;
   expect(insert[1]).toEqual(expect.arrayContaining([null, C, I]));
 });

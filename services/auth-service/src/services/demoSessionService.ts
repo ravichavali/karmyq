@@ -21,10 +21,10 @@
 
 import jwt from 'jsonwebtoken';
 import { JWTPayload } from '@karmyq/shared/middleware/auth';
+import { isSimulatedAddress } from '@karmyq/shared';
 import { query } from '../database/db';
 
 const DEMO_TOKEN_TTL_MINUTES = 30;
-const SYNTHETIC_EMAIL_SUFFIX = '@test.karmyq.com';
 
 /**
  * Single opaque failure for every config/state problem. The route maps this to one
@@ -119,7 +119,7 @@ function readConfig(): DemoConfig {
     throw new DemoSessionUnavailableError('Demo sessions are disabled');
   }
   const personaEmail = requireEnv('DEMO_PERSONA_EMAIL');
-  if (!personaEmail.toLowerCase().endsWith(SYNTHETIC_EMAIL_SUFFIX)) {
+  if (!personaEmail.toLowerCase().endsWith('@test.karmyq.com')) {
     throw new DemoSessionUnavailableError('Configured persona is not a synthetic account');
   }
   return {
@@ -199,7 +199,7 @@ export async function createDemoSession(
     throw new DemoSessionUnavailableError('Persona not found');
   }
   // The resolved account must independently be synthetic — config alone is not trusted.
-  if (!persona.email.toLowerCase().endsWith(SYNTHETIC_EMAIL_SUFFIX)) {
+  if (!isSimulatedAddress(persona.email)) {
     throw new DemoSessionUnavailableError('Resolved persona is not a synthetic account');
   }
 

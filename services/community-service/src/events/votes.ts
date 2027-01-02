@@ -7,15 +7,12 @@ import { publishEvent } from './publisher';
 const splitVote = (proposal: any) => ({
   community_id: proposal.community_id,
   proposal_id: proposal.id,
-  group_a_name: proposal.group_a_name,
-  group_b_name: proposal.group_b_name,
   voting_ends_at: proposal.voting_ends_at,
 });
 const fusionVote = (proposal: any) => ({
   proposal_id: proposal.id,
   community_a_id: proposal.community_a_id,
   community_b_id: proposal.community_b_id,
-  merged_community_name: proposal.merged_community_name,
   voting_ends_at: proposal.voting_ends_at,
 });
 

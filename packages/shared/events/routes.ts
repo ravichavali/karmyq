@@ -16,6 +16,8 @@ export const EVENT_ROUTES: Readonly<Record<string, EventConsumer>> = Object.free
   fusion_vote_closed: 'notification',
   fusion_vote_started: 'notification',
   join_request_created: 'notification',
+  match_accepted: 'notification',
+  match_cancelled: 'notification',
   match_created: 'notification',
   match_reminder: 'notification',
   offer_accepted: 'notification',
@@ -45,7 +47,7 @@ export const DEDICATED_EVENTS: Readonly<Record<string, { queue: string; consumer
  */
 export const UNCONSUMED_EVENTS: ReadonlySet<string> = new Set([
   'activity_joined', 'community.config.created', 'community.config.updated', 'community_archived',
-  'community_created', 'health_metrics_calculated', 'match_accepted', 'match_cancelled',
+  'community_created', 'health_metrics_calculated',
   'match_proposed_by_admin', 'match_rejected', 'milestone_achieved', 'norm_established', 'norm_proposed',
   'offer_created', 'offer_withdrawn', 'privacy_settings_updated', 'request_cancelled', 'request_completed',
   'user_created', 'user_joined_community', 'user_left_community',

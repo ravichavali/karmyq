@@ -48,7 +48,42 @@
         {
           "method": "POST",
           "path": "/auth/refresh",
-          "description": "Issue new access token using refresh token (ADR-052). Rotates refresh token on each call."
+          "description": "Issue new access token using refresh token (ADR-052). Each refresh token works once; one that comes back more than ten seconds later ends every session of the account (Sprint 164)."
+        },
+        {
+          "method": "GET",
+          "path": "/auth/capabilities",
+          "description": "Public. { reset_password, confirm_email }: whether each account email can be sent right now, from notifications.can_mail() (Sprint 164, ADR-115)."
+        },
+        {
+          "method": "POST",
+          "path": "/auth/password-reset/request",
+          "description": "Public. 202 with the same answer for every address; 503 EMAIL_UNAVAILABLE when a reset can't be sent now."
+        },
+        {
+          "method": "POST",
+          "path": "/auth/password-reset/complete",
+          "description": "Public, with an email's one-time link. Sets the password, confirms the address, ends every session. 400 LINK_INVALID."
+        },
+        {
+          "method": "POST",
+          "path": "/auth/email/confirm",
+          "description": "Public, with an email's one-time link. Confirms the address the link was sent to, if it is still the account's."
+        },
+        {
+          "method": "GET",
+          "path": "/auth/email",
+          "description": "The caller's own address and whether it is confirmed."
+        },
+        {
+          "method": "PUT",
+          "path": "/auth/email",
+          "description": "Correct an unconfirmed address, with the password. 403 WRONG_PASSWORD or SIMULATED_ACCOUNT; 409 ADDRESS_CONFIRMED or ADDRESS_TAKEN."
+        },
+        {
+          "method": "POST",
+          "path": "/auth/email/resend",
+          "description": "Queue another confirmation link for the caller. 202 { queued }: false when three were queued within the hour."
         },
         {
           "method": "POST",
@@ -130,7 +165,7 @@
         "subscribes": []
       },
       "healthCheck": "http://localhost:3001/health",
-      "notes": "Foundation service - no dependencies on other services. Sprint 132 PR A (ADR-099): auth.user_tags is the matching skill source, with nullable skill_slug referencing auth.skill_vocabulary. Legacy /users/:userId/skills routes removed; Sprint 133 PR A (ADR-100): opt-out active co-member skill visibility and exact community discovery; auth.user_skills dropped. Sprint 133 PR B (ADR-100): auth.skill_endorsements (one row per endorser+tag, revision job ids); DELETE /auth/profile/tags/:tagId publishes one skill_endorsement_changed per cascaded active vouch after commit. Events ride the dedicated karmyq-skill-endorsement-social-graph queue (BUG-060).",
+      "notes": "Foundation service - no dependencies on other services. Sprint 164 PR A (ADR-115): account links in auth.account_tokens (hash only); queues account emails by id in notifications.email_outbox, which notification-service sends; auth.users.sessions_valid_from ends sessions in every service. Sprint 132 PR A (ADR-099): auth.user_tags is the matching skill source, with nullable skill_slug referencing auth.skill_vocabulary. Legacy /users/:userId/skills routes removed; Sprint 133 PR A (ADR-100): opt-out active co-member skill visibility and exact community discovery; auth.user_skills dropped. Sprint 133 PR B (ADR-100): auth.skill_endorsements (one row per endorser+tag, revision job ids); DELETE /auth/profile/tags/:tagId publishes one skill_endorsement_changed per cascaded active vouch after commit. Events ride the dedicated karmyq-skill-endorsement-social-graph queue (BUG-060).",
       "databaseSchemas": [
         "auth"
       ]
@@ -972,8 +1007,13 @@
         "/notifications/preferences",
         {
           "method": "POST",
+          "path": "/notifications/email-off",
+          "description": "Public. ?key= from an email's off link turns that member's email off (RFC 8058 one-click). Never says whether the key was known (Sprint 164, ADR-115)."
+        },
+        {
+          "method": "POST",
           "path": "/notifications/push/send",
-          "description": "Internal: send Expo push notifications to a list of users. Authenticates with the x-internal-secret header and fails closed with 503 when INTERNAL_SECRET is unset (BUG-051). Mounted ahead of authMiddleware, so it takes no JWT. No in-repo caller today: event handlers call sendPushToUsers() in process rather than over HTTP."
+          "description": "Internal: send Expo push notifications to a list of users. Authenticates with the x-internal-secret header and fails closed with 503 when INTERNAL_SECRET is unset (BUG-051). Mounted ahead of authMiddleware, so it takes no JWT. No in-repo caller today: event handlers call sendPush() in process rather than over HTTP."
         }
       ],
       "dependencies": [
@@ -995,6 +1035,8 @@
           "fusion_vote_closed",
           "fusion_vote_started",
           "join_request_created",
+          "match_accepted",
+          "match_cancelled",
           "match_completed",
           "match_created",
           "match_reminder",
@@ -1010,7 +1052,7 @@
         ]
       },
       "healthCheck": "http://localhost:3005/health",
-      "notes": "Sprint 150 (ADR-101 amendment): the unpublished karma_awarded route and dormant notification handler are retired; the template remains but is not a subscription. No publisher or milestone feature was added. Subscribes to platform events. directed_request_created uses only karmyq-directed-notifications; live lookup requires open/unexpired asks; terminal jobs are acknowledged without a new invitation. Idempotent per user/request inserts and outbox delivery acknowledgement prevent duplicates/lost intent. ADR-099 accepts notification-service updating only delivered_at in request-service-owned inventory.borrow_notification_outbox. match_completed uses karmyq-completion-notification; per-user/match transaction locks prevent duplicate completion notifications on partial recipient retries.",
+      "notes": "Sprint 164 PR A (ADR-115): the only service that sends email (src/email, SMTP; off unless MAIL_ENABLED and its settings are complete); /health reports mail: off, incomplete, failing or ok. SSE, push and email go through the shared deliver(). Sprint 150 (ADR-101 amendment): the unpublished karma_awarded route and dormant notification handler are retired; the template remains but is not a subscription. No publisher or milestone feature was added. Subscribes to platform events. directed_request_created uses only karmyq-directed-notifications; live lookup requires open/unexpired asks; terminal jobs are acknowledged without a new invitation. Idempotent per user/request inserts and outbox delivery acknowledgement prevent duplicates/lost intent. ADR-099 accepts notification-service updating only delivered_at in request-service-owned inventory.borrow_notification_outbox. match_completed uses karmyq-completion-notification; per-user/match transaction locks prevent duplicate completion notifications on partial recipient retries.",
       "databaseSchemas": [
         "notifications"
       ]
@@ -1357,5 +1399,5 @@
       ]
     }
   },
-  "updated": "2026-10-15"
+  "updated": "2027-01-02"
 }

@@ -5,7 +5,11 @@
  */
 
 const mockQuery = jest.fn();
-jest.mock('../../src/database/db', () => ({ query: (...args: unknown[]) => mockQuery(...args) }));
+jest.mock('../../src/database/db', () => ({
+  __esModule: true,
+  default: { connect: jest.fn() },
+  query: (...args: unknown[]) => mockQuery(...args),
+}));
 jest.mock('../../src/config/redis', () => ({
   redisClient: { hSet: jest.fn(), hDel: jest.fn(), publish: jest.fn() },
   redisSubscriber: { subscribe: jest.fn() },

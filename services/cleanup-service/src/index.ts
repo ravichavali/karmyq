@@ -3,7 +3,6 @@ import cron from 'node-cron';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
-import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import { randomUUID } from 'crypto';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
@@ -21,7 +20,7 @@ import { sweepDeadTrustEdges } from './jobs/trustEdgeSweepJob';
 import { forgetExchangeContent } from './jobs/memoryRetentionJob';
 import pool from './database/db';
 import { isLivePlatformAdmin } from './middleware/platformAdmin';
-import { normalizeRequestBody } from '@karmyq/shared/middleware';
+import { installLiveAccountCheck, normalizeRequestBody, tokenRefusal, verifyLiveToken } from '@karmyq/shared/middleware';
 
 dotenv.config({ quiet: true });
 
@@ -96,11 +95,6 @@ const adminRateLimiter = rateLimit({
 });
 
 // Admin authentication middleware
-interface JwtPayload {
-  userId: string;
-  email: string;
-}
-
 const adminAuthMiddleware = async (req: ExtendedRequest, res: Response, next: NextFunction): Promise<void> => {
   const authHeader = req.headers.authorization;
 
@@ -111,7 +105,7 @@ const adminAuthMiddleware = async (req: ExtendedRequest, res: Response, next: Ne
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET!) as JwtPayload;
+    const decoded = await verifyLiveToken(token);
 
     // Platform-wide jobs need a platform admin, read live (Sprint 153, D7; ADR-105).
     if (!(await isLivePlatformAdmin((sql, params) => pool.query(sql, params), decoded.userId))) {
@@ -124,12 +118,8 @@ const adminAuthMiddleware = async (req: ExtendedRequest, res: Response, next: Ne
     logger.info('Admin authenticated', { userId: decoded.userId, endpoint: req.path });
     next();
   } catch (error) {
-    if (error instanceof jwt.TokenExpiredError) {
-      return sendUnauthorized(res, 'Token expired', { requestId: req.id });
-    }
-    if (error instanceof jwt.JsonWebTokenError) {
-      return sendUnauthorized(res, 'Invalid token', { requestId: req.id });
-    }
+    const refusal = tokenRefusal(error as Error);
+    if (refusal) return sendUnauthorized(res, refusal, { requestId: req.id });
     logger.error('Admin auth error', { error });
     return sendInternalError(res, 'Authentication failed', error instanceof Error ? error : undefined, { requestId: req.id });
   }
@@ -405,6 +395,8 @@ async function startServer() {
   try {
     // Test database connection
     await pool.query('SELECT NOW()');
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     logger.info('Database connection established');
     await initEventPublisher();
 

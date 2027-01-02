@@ -3498,7 +3498,7 @@ Found by the Sprint 156 final review (same mechanism as BUG-140). Three routes. 
 
 `.claude/handoff/README.md` archives a handoff with a plain `mv` into `archive/`, one directory deeper. Links written for the old location break: `../../docs/...` needs one more `../`, and `archive/<file>` becomes a plain `<file>`. Found by Codex in PR #360 review round 1 (the Sprint 155 record, fixed in that PR). A sweep on 2026-12-16 found 124 broken relative links in 23 older archives, all already on master. Sprint 156 adds the rewrite step to the README's archiving section. Follow-up: a check over archived handoffs and a one-time repair of the 23 files.
 
-## BUG-149 · [2026-12-29] · fixed in Sprint 163 PR A (pending review and deploy) · Anyone can read any community's configuration
+## BUG-149 · [2026-12-29] · fixed in Sprint 163, deployed 2026-12-30 (#379, v11.133.9) · Anyone can read any community's configuration
 
 `GET /communities/:id/config` (`services/community-service/src/routes/config.ts:25`) answers without a sign-in and for every visibility mode, so the settings of a private community (visibility, member cap, karma and trust numbers, enabled request types) can be read by anyone who has its id. It returns no names or member data. Fixing BUG-136 did not change this: the copy route checks access, the read route does not. The maintainer decides whether a configuration is public by design or should follow the community's visibility. Found while planning Sprint 162; not in its scope.
 
@@ -3514,7 +3514,7 @@ In Stewardship → Fusion, a failed load, vote or merge replaces the whole panel
 
 **Fixed (Sprint 163):** the Fusion panel follows Split's: a failed load, answer, vote or merge is said beside the buttons, which stay and can be tried again; one step runs at a time and waits for the reread detail; an answer for an earlier proposal, community or account is dropped. Test: `apps/frontend/tests/regression/sprint-163-vote-panels.test.tsx`.
 
-## BUG-152 · [2026-12-29] · partly fixed in Sprint 163 PR A (pending review and deploy) · Several community rules can be set but nothing applies them
+## BUG-152 · [2026-12-29] · partly fixed in Sprint 163, deployed 2026-12-30 (#379, v11.133.9); PR B finishes it · Several community rules can be set but nothing applies them
 
 Settings, the configuration editor and the templates offer a member cap, join approval, request approval, a karma lockout for new members and responses from outside. They are saved in `communities.community_configs`, but no service reads them when someone joins, posts or answers: joining goes by `communities.access_type` and the size limit by `communities.max_members` (`services/community-service/src/routes/members.ts:125`), both set when the community is created. Visibility decides only whether the configuration is listed on Thriving Communities and who may copy it. `docs/guides/admin-community-guide.md` describes these rules as if they applied. Found while checking what a configuration copy changes (Sprint 162), whose own wording now says that access stays as it is. The maintainer decides whether to apply each rule or to stop offering it.
 
@@ -3542,4 +3542,22 @@ Found while fixing BUG-153, and unchanged by it. Someone who belongs to both com
 
 ## BUG-157 · [2026-12-31] · open · A retried event can notify the same person twice
 
-The event queue runs a failed job again from its start (three attempts, `packages/shared/events/publisher.ts`). Handlers in `services/notification-service/src/events/subscriber.ts` that tell several people stop at the first failure, so the retry repeats the notice for those already told: `request_created` (members and matched providers) and `join_request_created` (admins). Sprint 163 fixed the four vote notices this way, as Sprint 132 did for `match_completed`: a line in `ONCE_PER` (`notificationService.ts`) and a loop that tries everyone. The others need a decision per type on what makes two notices the same one; a second join request after leaving is a new one, for example. See `docs/gotchas/a-failed-queue-job-runs-again-from-its-start.md`.
+The event queue runs a failed job again from its start (three attempts, `packages/shared/events/publisher.ts`). Handlers in `services/notification-service/src/events/subscriber.ts` that tell several people stop at the first failure, so the retry repeats the notice for those already told: `request_created` (members and matched providers) and `join_request_created` (admins). Sprint 163 fixed the four vote notices this way, as Sprint 132 did for `match_completed`: a line in `ONCE_PER` (`notificationService.ts`) and a loop that tries everyone. The others need a decision per type on what makes two notices the same one; a second join request after leaving is a new one, for example. Sprint 164 added `match_created`, `match_accepted` and `match_cancelled`, by their match. See `docs/gotchas/a-failed-queue-job-runs-again-from-its-start.md`.
+
+## BUG-158 · [2027-01-02] · fixed in Sprint 164 · No helper was ever reminded that it is time to leave
+
+The reminder job in `services/cleanup-service/src/jobs/matchReminderJob.ts` selected `m.requester_id` and the ask's title from `requests.matches`, which has neither. Every run failed in the database, the job caught the error and logged it, and no `match_reminder` was published. Its unit test answered for the database, so it passed. Found in Sprint 164 PR A while taking the title out of the job's payload.
+
+**Fixed (Sprint 164):** the requester comes from the ask, and the payload holds ids. Test against real SQL: `tests/integration/sprint-164-match-reminder.integration.test.ts`.
+
+## BUG-159 · [2027-01-02] · fixed in Sprint 164 · A refresh token that was used twice never ended the session
+
+ADR-052 says that a used refresh token that comes back revokes every token of that person. The lookup left revoked tokens out, and a used token is always revoked, so the rule was never reached. Two refreshes at the same moment could also both succeed, because the check and the mark were two statements. Found in Sprint 164 PR A while making a password reset end every session.
+
+**Fixed (Sprint 164):** the check and the mark are one statement under the account row's lock, and a token that comes back more than ten seconds after its use ends every session of the account, access tokens included, in every service. Tests: `tests/integration/sprint-164-signing-out.integration.test.ts`.
+
+## BUG-160 · [2027-01-02] · open · The push switch is stored, and nothing reads it
+
+`notifications.global_preferences.push_enabled` and the same column for one event can be set through `PUT /notifications/:userId/preferences`, but `sendPush()` (`services/notification-service/src/lib/expoPush.ts`) and its callers never look at them. A member who switched push off still gets pushes. It has been so since pushes were built. No screen offers the switch. Found by Codex in round 1 of Sprint 164 PR A, because a new sentence in the module notes said otherwise.
+
+**Not fixed in PR A:** its scope is email. Fix direction: read the switch in `sendPush()`'s `load`, held with `holdSwitches`, and decide with the maintainer whether a setting for one event may override the general one, as it does for in-app notices, or not, as for email.

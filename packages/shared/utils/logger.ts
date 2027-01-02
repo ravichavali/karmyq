@@ -273,7 +273,7 @@ export function requestLoggingMiddleware(logger: Logger) {
     req.logger.debug(`${req.method} ${req.path} started`, {
       method: req.method,
       path: req.path,
-      query: req.query,
+      query: Object.keys(req.query ?? {}), // names only: a value can be a session token, a key or someone's words
       ip: req.ip,
     });
 

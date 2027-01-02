@@ -67,22 +67,9 @@ router.post('/offers', authMiddleware, async (req: AuthenticatedRequest, res: Re
       return res.status(409).json({ success: false, message: 'This request is no longer open', error: 'REQUEST_NOT_OPEN' });
     }
 
-    // Notify the requester via event queue
-    const reqResult = await query(
-      `SELECT requester_id FROM requests.help_requests WHERE id = $1`,
-      [request_id]
-    );
-    // Fire-and-forget notification event (Redis outage should not fail the offer creation)
+    // Best-effort notification event: a Redis outage must not fail the offer
     try {
-      if (reqResult.rows.length > 0) {
-        await publishEvent('offer_submitted', {
-          offerId: offer.id,
-          requestId: request_id,
-          requesterUserId: reqResult.rows[0].requester_id,
-          providerName: req.user!.email,
-          price: offer.price,
-        });
-      }
+      await publishEvent('offer_submitted', { offer_id: offer.id, request_id });
     } catch (eventErr) {
       (req as any).logger?.error('[providerOffers] Failed to publish offer_submitted event', eventErr instanceof Error ? eventErr : new Error(String(eventErr)), { service: 'request-service' });
     }

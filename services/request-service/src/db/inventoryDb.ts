@@ -280,7 +280,8 @@ export async function createBorrow(itemId: string, requesterId: string, input: B
         JSON.stringify(payload), item.owner_user_id, item.owner_community_id, itemId, ttl]);
     const ask = result.rows[0];
     await q('INSERT INTO requests.request_communities (request_id,community_id) VALUES ($1,$2)', [ask.id, input.community_id]);
-    const event = { request_id: ask.id, requester_id: requesterId, recipient_user_ids: recipients, title, inventory_item_id: itemId };
+    // Ids only, like the job it becomes (packages/shared/events/payloads.ts). The consumer reads who and what at delivery.
+    const event = { request_id: ask.id, requester_id: requesterId, inventory_item_id: itemId };
     await q('INSERT INTO inventory.borrow_notification_outbox (request_id,payload) VALUES ($1,$2)', [ask.id, JSON.stringify(event)]);
     return { ask, event };
   });

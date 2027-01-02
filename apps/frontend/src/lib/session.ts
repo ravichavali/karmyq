@@ -45,12 +45,13 @@ export function persistMembershipToken(token: string): any | undefined {
 /** Which sign-in is in this browser now. The guided demo keeps the generation, so the account and the demo count too. */
 const signedInSession = () => JSON.stringify([getAuthSessionGeneration(), readStoredUser()?.id, Boolean(localStorage.getItem('demoContext'))])
 
-let lastMembershipWrite: Promise<unknown> = Promise.resolve()
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+const last: Record<string, Promise<unknown>> = {}
+/** One at a time for each name. Never ask for a name again from inside its own work: that waits for itself. */
+export function inTurn<T>(name: 'membership' | 'refresh', work: () => Promise<T>): Promise<T> {
   // Across tabs where the browser has locks (https, localhost), and within this page everywhere else.
-  if (navigator.locks) return navigator.locks.request('karmyq_membership', work) as Promise<T>
-  const turn = lastMembershipWrite.then(work)
-  lastMembershipWrite = turn.catch(() => {})
+  if (navigator.locks) return navigator.locks.request(`karmyq_${name}`, work) as Promise<T>
+  const turn = (last[name] ?? Promise.resolve()).then(work)
+  last[name] = turn.catch(() => {})
   return turn
 }
 
@@ -73,7 +74,7 @@ export function changeMembership<T extends { data?: any }>(
 ): Promise<MembershipChange<T>> {
   const session = signedInSession()
   const sameSignIn = () => signedInSession() === session && readStoredUser()?.id === accountId
-  return inTurn(async () => {
+  return inTurn('membership', async () => {
     if (!sameSignIn()) return { current: false, failure: new Error('The sign-in changed before this was sent') }
     let response: T
     try {

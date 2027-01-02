@@ -1,5 +1,4 @@
 import { Router, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import { query, withTransaction, type TxQuery } from '../database/db';
 import {
   ADMISSION_RETRY_MESSAGE, isAdmissionRetry, lockCommunity, LostMemberInsert, requiresJoinApproval, withAdmission,
@@ -7,6 +6,7 @@ import {
 import { classifyExistingMembership } from '../utils/memberLifecycle';
 import { assertWithinCapacity, CommunityFullError, COMMUNITY_FULL_MESSAGE, readMemberCount } from '../database/memberCapacity';
 import { publishEvent } from '../events/publisher';
+import { withCurrentCommunities } from '../services/membershipToken';
 import { getActiveSplitProposal, getLastClosedSplit } from '../database/splitsDb';
 import { getActiveFusionProposalForCommunity, getLastClosedFusion } from '../database/fusionsDb';
 import { closeBeforeReading } from '../database/voting';
@@ -31,33 +31,6 @@ import { admissionMirrors, CAP_MESSAGE, isSupportedCap, withoutWithdrawn } from 
 import { completeTrustWeights, getDefaultConfig, validateCommunityConfig, type CommunityConfig } from '../services/config-validator';
 
 const router = Router();
-
-/**
- * Build a fresh JWT carrying the user's current active community list.
- * Used after create and after idempotent-join so the caller can immediately
- * access the community without a 403 from a stale token.
- */
-async function buildRefreshedToken(
-  userId: string,
-  email: string,
-  currentCommunityId: string
-): Promise<{ token: string; communities: Array<{ id: string; role: string; name: string }> }> {
-  const memberCommunities = await query(
-    `SELECT c.id, c.name, m.role
-     FROM communities.communities c
-     JOIN communities.members m ON m.community_id = c.id
-     WHERE m.user_id = $1 AND m.status = 'active'
-     ORDER BY c.name`,
-    [userId]
-  );
-  const communities = memberCommunities.rows.map((row: any) => ({ id: row.id, role: row.role, name: row.name }));
-  const token = jwt.sign(
-    { userId, email, communities, currentCommunityId },
-    process.env.JWT_SECRET!,
-    { expiresIn: '7d' }
-  );
-  return { token, communities };
-}
 
 const PRIVATE_MATCH_MESSAGE = 'A private community with this name and location already exists. Request approval to join.';
 const MEMBERSHIP_RESTORE_MESSAGE = 'Ask a community admin to lift the block; then you can rejoin';
@@ -646,7 +619,7 @@ router.post('/', async (req: Request, res: Response) => {
       // only reported if the refreshed list still holds it (staff may have removed the caller since);
       // never manufacture a membership claim.
       const { token: joinToken, communities: joinCommunities } =
-        await buildRefreshedToken((req as any).user.userId, (req as any).user.email, existing.id);
+        await withCurrentCommunities((req as any).user, existing.id);
       const joinedEntry = joinCommunities.find((c) => c.id === existing.id);
       if (!joinedEntry) {
         return sendError(res, 'MEMBERSHIP_CHANGED',
@@ -712,13 +685,12 @@ router.post('/', async (req: Request, res: Response) => {
 
     // Refresh JWT token with updated community list
     // This prevents 403 errors when creator tries to access the new community immediately
-    const { token: newToken } = await buildRefreshedToken(creator_id, (req as any).user.email, community.id);
+    const { token: newToken } = await withCurrentCommunities((req as any).user, community.id);
 
     // Publish events
     await publishEvent('community_created', {
       community_id: community.id,
       creator_id,
-      name,
     });
 
     await publishEvent('community.config.created', {

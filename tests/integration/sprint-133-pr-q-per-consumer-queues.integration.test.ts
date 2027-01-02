@@ -40,6 +40,7 @@ describe('Sprint 133 PR Q: per-consumer queues deliver every job', () => {
   afterAll(async () => {
     try {
       for (const j of published) await j.remove().catch(() => undefined);
+      await pool.query('DELETE FROM requests.help_requests WHERE requester_id=$1', [requester]);
       await removeCommunityFixture(pool, fx);
     } finally {
       const publisherQueues = new Set(published.map((j) => j.queue)); // the publisher has no close(); its queues are reachable from its jobs
@@ -59,7 +60,9 @@ describe('Sprint 133 PR Q: per-consumer queues deliver every job', () => {
   it(`delivers all ${N} request_created with no failed attempt, never touching karmyq-events`, async () => {
     const requestIds = Array.from({ length: N }, () => randomUUID());
     for (const request_id of requestIds) {
-      published.push((await publisher.publishEvent('request_created', { request_id, community_id: community, requester_id: requester, title: 'PR Q probe' }))!);
+      // The notice's words are looked up when the job runs (Sprint 164), so each ask has to be there.
+      await pool.query("INSERT INTO requests.help_requests(id,requester_id,title,description,category) VALUES($1,$2,'PR Q probe','x','other')", [request_id, requester]);
+      published.push((await publisher.publishEvent('request_created', { request_id, community_id: community, requester_id: requester }))!);
     }
     const outcomes = await settle(published, 90000);
 

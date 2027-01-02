@@ -14,15 +14,15 @@ jest.mock('../../src/database/db', () => ({
   query: (...args: any[]) => mockQuery(...args),
   getClient: async () => ({ query: (...args: any[]) => mockQuery(...args), release: () => undefined }),
 }));
-jest.mock('../../src/lib/expoPush', () => ({ sendPushToUsers: jest.fn() }));
+jest.mock('../../src/lib/expoPush', () => ({ sendPush: jest.fn() }));
 
 import { initEventSubscriber } from '../../src/events/subscriber';
 import { notificationEmitter } from '../../src/services/notificationService';
 
 const members: Record<string, string[]> = { A: ['ada', 'ben'], B: ['ben', 'cy'] };
 const payload = {
-  community_id: 'A', community_a_id: 'A', community_b_id: 'B', proposal_id: 'p1', group_a_name: 'North', group_b_name: 'South',
-  merged_community_name: 'Both', voting_ends_at: '2027-01-07T15:04:00.000Z',
+  community_id: 'A', community_a_id: 'A', community_b_id: 'B', proposal_id: 'p1',
+  voting_ends_at: '2027-01-07T15:04:00.000Z',
 };
 let stored: Array<{ user: string; type: string; data: any }>;
 let failFor: string | null;
@@ -32,7 +32,7 @@ beforeEach(() => {
   stored = [];
   failFor = null;
   mockQuery.mockReset().mockImplementation(async (sql: string, params: any[] = []) => {
-    if (/SELECT name FROM communities/.test(sql)) return { rows: [{ name: 'A' }] };
+    if (/FROM communities\.(split|fusion)_proposals/.test(sql)) return { rows: [{ name: 'A', group_a_name: 'North', group_b_name: 'South', merged_community_name: 'Both' }] };
     if (/SELECT user_id FROM communities\.members/.test(sql)) return { rows: members[params[0]].map((user_id) => ({ user_id })) };
     if (/SELECT id FROM notifications\.notifications/.test(sql)) {
       const wanted = Object.entries(JSON.parse(params[2]));

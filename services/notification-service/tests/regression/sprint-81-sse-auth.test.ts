@@ -37,31 +37,31 @@ describe('Sprint 81 — SSE auth hardening', () => {
     jest.clearAllMocks();
   });
 
-  it('returns 401 when token is missing', () => {
+  it('returns 401 when token is missing', async () => {
     const req = createRequest();
     const res = createResponse();
     const next = jest.fn() as NextFunction;
 
-    sseAuthMiddleware(req, res, next);
+    await sseAuthMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
   });
 
-  it('returns 401 when token is invalid', () => {
+  it('returns 401 when token is invalid', async () => {
     const req = createRequest({
       query: { access_token: 'not-a-jwt' },
     });
     const res = createResponse();
     const next = jest.fn() as NextFunction;
 
-    sseAuthMiddleware(req, res, next);
+    await sseAuthMiddleware(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(401);
   });
 
-  it('accepts valid token via access_token query and sets req.user', () => {
+  it('accepts valid token via access_token query and sets req.user', async () => {
     const token = jwt.sign(
       { userId: 'user-123', email: 'u@example.com', communities: [] },
       CURRENT_SECRET
@@ -72,13 +72,13 @@ describe('Sprint 81 — SSE auth hardening', () => {
     const res = createResponse();
     const next = jest.fn() as NextFunction;
 
-    sseAuthMiddleware(req, res, next);
+    await sseAuthMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(req.user?.userId).toBe('user-123');
   });
 
-  it('accepts token signed with JWT_SECRET_PREVIOUS', () => {
+  it('accepts token signed with JWT_SECRET_PREVIOUS', async () => {
     const token = jwt.sign(
       { userId: 'legacy-user', email: 'legacy@example.com', communities: [] },
       PREVIOUS_SECRET
@@ -89,7 +89,7 @@ describe('Sprint 81 — SSE auth hardening', () => {
     const res = createResponse();
     const next = jest.fn() as NextFunction;
 
-    sseAuthMiddleware(req, res, next);
+    await sseAuthMiddleware(req, res, next);
 
     expect(next).toHaveBeenCalled();
     expect(req.user?.userId).toBe('legacy-user');

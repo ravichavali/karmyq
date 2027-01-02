@@ -68,7 +68,7 @@ describe('closing', () => {
     const result = await takeStep('split', 's1', { phase: 'voting', allowed: async () => true, run });
     expect(result).toMatchObject({ ok: false, reason: 'closed' });
     expect(run).not.toHaveBeenCalled();
-    expect(mockPublish.mock.calls).toEqual([['split_vote_closed', expect.objectContaining({ proposal_id: 's1', community_id: COMMUNITY, group_a_name: 'North' })]]);
+    expect(mockPublish.mock.calls).toEqual([['split_vote_closed', { proposal_id: 's1', community_id: COMMUNITY, voting_ends_at: new Date('2027-01-07T15:04:00Z') }]]);
   });
 
   it('says nothing more about a proposal that is closed already, or was declined without a vote', async () => {

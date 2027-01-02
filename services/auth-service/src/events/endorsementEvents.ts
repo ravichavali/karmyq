@@ -1,5 +1,6 @@
 import Queue from 'bull';
 import { createLogger } from '@karmyq/shared/utils/logger';
+import { KEEP_FAILED, queuedPayload } from '@karmyq/shared';
 
 /**
  * Sprint 133 PR B / ADR-100: `skill_endorsement_changed` rides a DEDICATED queue whose only consumer is
@@ -23,7 +24,7 @@ function endorsementQueue(): Queue.Queue {
         backoff: { type: 'exponential', delay: 2000 },
         // Keep finished ids past the retry window so a retried publish of the same change dedupes.
         removeOnComplete: { age: 86400 },
-        removeOnFail: false,
+        removeOnFail: KEEP_FAILED,
       },
     });
     queue.on('error', error => endorsementLog.error('Endorsement queue error', error));
@@ -57,7 +58,7 @@ export async function publishEndorsementChanged(change: EndorsementChange): Prom
   try {
     await Promise.race([
       endorsementQueue().add('skill_endorsement_changed', {
-        eventType: 'skill_endorsement_changed', payload, timestamp: new Date().toISOString(), source: 'auth-service',
+        eventType: 'skill_endorsement_changed', payload: queuedPayload('skill_endorsement_changed', payload), timestamp: new Date().toISOString(), source: 'auth-service',
       }, { jobId }),
       new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Endorsement queue timed out')), ENQUEUE_TIMEOUT_MS); }),
     ]);

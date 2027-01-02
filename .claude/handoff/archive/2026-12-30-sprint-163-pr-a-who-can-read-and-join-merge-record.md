@@ -1,15 +1,16 @@
 # Sprint 163 PR A — who can read and join
 
-**State:** [PR 379](https://github.com/ravichavali/karmyq/pull/379) is open and its reviews are done (2026-12-31). Round 3, on GitHub, passed at `3929ff71`. PR C merged first (PR 380, `8801743e`), so this branch then took master in, as v11.133.9. "After round 3" below says what that changed; no Codex round has read it. The PR's Review packet names the current head. Claude owns this lane only.
+**State:** merged and deployed. [PR #379](https://github.com/ravichavali/karmyq/pull/379) went to master as squash `432bfd06` on 2026-12-30 (v11.133.9), an admin merge on the maintainer's explicit word, after PR C. Every CI job on that commit passed and Deploy to Demo succeeded. Codex passed it at `3929ff71`; "After round 3" below was not read by Codex, which the maintainer knew.
 **Base:** `docs/sprint-163-build-start` at `5d33210a`: the reviewed planning head `41ba001a` plus master `891ed622` (v11.133.7) and the lane table, checked to hold documents only.
 **Branch:** `feature/sprint-163-who-can-read-and-join`.
 
 ## Quick Start
 
-1. Read this lane, [A spec](../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md), and the active router. Confirm live master and PR state.
-2. Continue on `feature/sprint-163-who-can-read-and-join`; don't cut another branch or open another PR.
-3. Read PR 379's Review packet, open threads and CI at its head, then ask the maintainer about the merge. Say what changed after round 3. Don't start round 4 without their word.
-4. Before the merge, the maintainer dismisses the seven code-scanning alerts named below, or the gate stays red.
+1. Nothing is left to build here. [A spec](../../../docs/superpowers/specs/2026-12-30-sprint-163-a-who-can-read-and-join-design.md), [A plan](../../../docs/superpowers/plans/2026-12-30-sprint-163-a-who-can-read-and-join.md); the Validation ledger and Review packet are in the pull request.
+2. **PR B is next:** cut its branch from live master, take this record's branch in, and add its row and lane file. A withdrew six settings from screens, templates and setup questions; B removes the code left behind, corrects the remaining guides and adds the permanent check.
+3. **Screens:** not checked yet. The maintainer has no local environment, so the check runs on the demo: create a community that asks for approval with a small cap, join it as someone else, change both in Settings, and open its configuration signed out.
+4. **For B, a new list:** `tests/fixtures/sprint-163/copy-mentions.json` and `MEMBER_WRITES` in `tests/regression/sprint-163-admission-authority.test.ts` name every line that mentions the two copies and every member write. Moving one fails the gate until its entry moves too.
+5. This record rides with PR B's branch. A docs-only push to master would deploy again.
 
 ## Decisions while building
 
@@ -43,7 +44,7 @@ GitHub (2 P1):
 
 Pasted (5 P1, 1 note):
 
-- *A red gate is fixed or recorded.* The code scanner reported 11 lines, all in tests. Four were edited request lines, now put back. Seven (a test app without rate limits, migration files run by a test) wait for the maintainer's dismissal, as in earlier sprints.
+- *A red gate is fixed or recorded.* The code scanner reported 11 lines, all in tests. Four were edited request lines, now put back. Seven (a test app without rate limits, migration files run by a test) waited for the maintainer's dismissal, as in earlier sprints; cleared before the merge.
 - *Who may act is settled until the act commits.* A split or merge checked the admin before its transaction. The first fix was not enough: see round 2.
 - *A gate can't be passed by the fault that it names.* The gate exempted whole files. The first fix was not enough: see round 2. It did find one leftover: the configuration read still selected the two copies, unused.
 - *The handoff says what to do next.* This file.
@@ -60,7 +61,7 @@ Round 3 at `3929ff71` (GitHub): PASS, no P1. It read only the changes since `109
 
 ## After round 3: PR C on master
 
-- `executeFusion` runs inside `inFusionPhase`, with A's inherited rule on the same client. That path locks the communities and reads the role without holding it, so a step can now hold rows first (`Step.hold`), and the merge holds its admin there. See section 4 of the [design review](../../docs/design/sprint-163/pr-a-design-review.md).
+- `executeFusion` runs inside `inFusionPhase`, with A's inherited rule on the same client. That path locks the communities and reads the role without holding it, so a step can now hold rows first (`Step.hold`), and the merge holds its admin there. See section 4 of the [design review](../../../docs/design/sprint-163/pr-a-design-review.md).
 - `GET /communities/:id` keeps C's block: proposals, open or closed on their date, go to active members only.
 - The page has one way to read the community again without losing the screen: C's `refetchCommunity({ unasked: true })`. A's `refreshCommunity` did the same and is gone.
 - New: a founder's real save against a real evolution step, in both commit orders.

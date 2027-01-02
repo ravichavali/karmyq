@@ -217,6 +217,8 @@ const ADR_112 = 'adr-112-community-decay-settings';
 const ADR_113 = 'adr-113-android-emergency-drill-release-exclusion';
 // Sprint 158: ADR-114 (Nav order 330) lists after ADR-113.
 const ADR_114 = 'adr-114-community-emergency-radio-mode';
+// Sprint 164: ADR-115 (Nav order 200) lists last in Foundation.
+const ADR_115 = 'adr-115-account-email-and-signing-out-everywhere';
 const NAV_TEXT = /Nav group|Nav order/;
 
 describe('Sprint 151 B5: the live ADR menu', () => {
@@ -224,11 +226,12 @@ describe('Sprint 151 B5: the live ADR menu', () => {
     label: group.label,
     slugs: group.label === '— Infrastructure —' ? [ADR_110, ADR_109, ...group.slugs, ADR_113, ADR_114]
       : group.label === '— Trust & Reputation —' ? [...group.slugs, ADR_111, ADR_112]
+      : group.label === '— Foundation —' ? [...group.slugs, ADR_115]
       : group.slugs,
   }));
   const live = () => (deriveAdrGroups() as Group[]).map(({ label, slugs }) => ({ label, slugs }));
 
-  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, ADR-113 then ADR-114 last in Infrastructure, and ADR-111 then ADR-112 last in Trust & Reputation', () => {
+  it('equals the ee0840f4 menu plus ADR-110 then ADR-109 first in Infrastructure, ADR-113 then ADR-114 last in Infrastructure, ADR-111 then ADR-112 last in Trust & Reputation, and ADR-115 last in Foundation', () => {
     expect(live()).toEqual(expected);
     const infrastructure = live().find(group => group.label === '— Infrastructure —')!;
     expect(infrastructure.slugs.slice(0, 3)).toEqual([ADR_110, ADR_109, 'adr-108-repository-knowledge-graph']);

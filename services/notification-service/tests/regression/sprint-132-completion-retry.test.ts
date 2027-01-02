@@ -7,7 +7,7 @@ jest.mock('bull', () => function MockBull(name: string) {
   return { process: (type: string, handler: any) => { mockQueues[name][type] = handler; }, on: () => undefined };
 });
 jest.mock('../../src/database/db', () => ({ query: (...a: any[]) => mockQuery(...a), getClient: async () => ({ query: (...a: any[]) => mockQuery(...a), release: mockRelease }) }));
-jest.mock('../../src/lib/expoPush', () => ({ sendPushToUsers: jest.fn() }));
+jest.mock('../../src/lib/expoPush', () => ({ sendPush: jest.fn() }));
 import { initEventSubscriber } from '../../src/events/subscriber';
 import { notificationEmitter } from '../../src/services/notificationService';
 it('keeps one completion notification per participant after a second-recipient failure', async () => {
@@ -29,6 +29,6 @@ it('keeps one completion notification per participant after a second-recipient f
   await handler(job); await handler(job);
   expect(emit.mock.calls.filter(([name]) => name === 'notification')).toHaveLength(2);
   expect(mockQuery.mock.calls.filter(([sql]) => sql === 'ROLLBACK')).toHaveLength(1);
-  expect(mockRelease).toHaveBeenCalledTimes(6);
+  expect(mockRelease).toHaveBeenCalledTimes(6); // one connection for each notice
   emit.mockRestore();
 });

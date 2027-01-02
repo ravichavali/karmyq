@@ -13,7 +13,7 @@ src/
 ├── contexts/     # React contexts
 ├── hooks/        # custom hooks
 ├── lib/api.ts    # THE API client — every service call goes through here
-├── pages/        # file-based routes (42 pages)
+├── pages/        # file-based routes (47 pages)
 ├── styles/
 │   ├── globals.css      # @import "tailwindcss" + the @theme design tokens
 │   └── karmyq-shell.css # .kq-* shell; needs its @reference to globals.css
@@ -21,7 +21,7 @@ src/
 └── utils/
 ```
 
-Routes include `/`, `/login`, `/register`, `/welcome`, `/dashboard`, `/communities/*`, `/requests/*`,
+Routes include `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/confirm-email`, `/email-off`, `/welcome`, `/dashboard`, `/communities/*`, `/requests/*`,
 `/offers/*`, `/matches/*`, `/providers/*`, `/reputation/*`, `/admin/*`, `/network`, `/profile`,
 `/settings/*`, `/notifications`, `/invitations`, `/demo`.
 

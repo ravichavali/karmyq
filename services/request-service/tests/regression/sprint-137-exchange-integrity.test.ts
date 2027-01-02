@@ -358,7 +358,7 @@ describe('C: POST /providers/offers makes its decision under the request lock', 
     derived('open');
     expect((await offer()).status).toBe(201);
     expect(mockPublishEvent).toHaveBeenCalledWith('offer_submitted', {
-      offerId: 'provider-offer-1', requestId: 'req-1', requesterUserId: 'requester', providerName: 'u@test.com', price: 12.5,
+      offer_id: 'provider-offer-1', request_id: 'req-1',
     });
     expect(mockTrace.indexOf('commit')).toBeGreaterThan(-1);
     expect(mockTrace.indexOf('publish')).toBeGreaterThan(mockTrace.indexOf('commit'));

@@ -107,6 +107,15 @@ services:
       # fails closed with 503.
       INTERNAL_SECRET: ${INTERNAL_SECRET}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://karmyq.com}
+      # Email (Sprint 164). Empty means off: nothing is sent, and the site says that it can't send email.
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_DAILY_LIMIT: ${MAIL_DAILY_LIMIT:-200}
+      FRONTEND_URL: ${FRONTEND_URL:-https://karmyq.com}
     deploy:
       resources:
         limits:

@@ -7,6 +7,32 @@
 
 Handles user authentication, registration, and JWT token management for the KarmyQ platform.
 
+## Recent Changes
+
+- **2027-01-02 (Sprint 164 PR A, ADR-115):** confirming an address, resetting a password, and signing out everywhere.
+  - **Routes, `src/routes/accountEmail.ts`.** Mounted ahead of the sign-in routes, each group with its own limiter.
+
+    | Route | Who | What |
+    |---|---|---|
+    | `GET /auth/capabilities` | anyone | `{ reset_password, confirm_email }`: whether each can be sent right now |
+    | `POST /auth/password-reset/request` | anyone | 202 with the same words for every address; 503 `EMAIL_UNAVAILABLE` |
+    | `POST /auth/password-reset/complete` | the link | sets the password and ends every session; 400 `LINK_INVALID` |
+    | `POST /auth/email/confirm` | the link | confirms the address the link was sent to; 400 `LINK_INVALID` |
+    | `GET /auth/email` | signed in | `{ email, confirmed }` |
+    | `POST /auth/email/resend` | signed in | 202 `{ queued }`: false when three were queued within the hour |
+    | `PUT /auth/email` | signed in, with the password | corrects an unconfirmed address; 403 `WRONG_PASSWORD` or `SIMULATED_ACCOUNT`, 409 `ADDRESS_CONFIRMED` or `ADDRESS_TAKEN` |
+
+  - **Tables.** `auth.account_tokens` holds the hash of each link, what it is for, and the address it was sent to.
+    notification-service makes the token when it sends; this service only uses it up. `auth.users` gains `email_confirmed_at` and
+    `sessions_valid_from`. This service queues account emails by id, through `notifications.queue_email()` and `queue_resets()`, whose answer is what it tells the person, and sends nothing itself.
+  - **Sessions, `src/utils/session.ts`.** `issueSession` is the only place that starts a new issue time. Its callers hold the
+    account row, so a sign-in can't cross a reset. `src/utils/refreshToken.ts` uses a refresh token once, in one statement; one
+    that comes back more than ten seconds later ends every session of the account (`signOutEverywhere`, ADR-052 amendment).
+  - **Addresses** are compared without case or surrounding spaces (`COMPARED`, `src/db/accountEmail.ts`; indexed) at registration, sign-in and reset. Two old accounts whose addresses differ only by case
+    both keep working.
+  - Tests: `tests/regression/sprint-164-account-email-routes.test.ts`; root
+    `tests/integration/sprint-164-account-email.integration.test.ts`, `sprint-164-signing-out.integration.test.ts`.
+
 ## Database Schema
 
 ### Sprint 132 PR A — skills single source (ADR-099)
@@ -685,7 +711,7 @@ DATABASE_URL=postgresql://user:password@localhost:5432/karmyq_db
 
 # JWT
 JWT_SECRET=your-secret-key-here  # MUST be strong in production
-JWT_EXPIRATION=7d                # Token validity period
+# Access tokens last an hour and refresh tokens seven days; both are fixed in code (ADR-052)
 
 # Founding-circle review queue (comma-separated; deny-by-default when omitted)
 FOUNDING_CIRCLE_REVIEWER_IDS=
@@ -851,7 +877,8 @@ export async function comparePassword(password: string, hash: string): Promise<b
 ### JWT Tokens
 - Signed with HS256 algorithm
 - Include user ID and email in payload
-- Set reasonable expiration (default: 7 days)
+- Access tokens last one hour; the refresh token that renews them lasts seven days and works once
+- Every service checks a token against `auth.users.sessions_valid_from` on each request (ADR-115)
 - Store secret in environment variable, NEVER in code
 
 ```typescript

@@ -6,10 +6,13 @@ import pool from './database/db';
 import { initEventSubscriber } from './events/subscriber';
 import notificationRoutes from './routes/notifications';
 import pushRouter from './routes/push';
+import emailOffRouter from './routes/emailOff';
+import { startMailSender, type MailSender } from './email/sender';
 import { sseAuthMiddleware } from './middleware/sseAuth';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import {
   authMiddleware,
+  installLiveAccountCheck,
   optionalTenantMiddleware,
   dbContextMiddleware,
   globalRateLimiter,
@@ -50,9 +53,11 @@ app.use(requestIdMiddleware);
 app.use(requestLoggingMiddleware(logger));
 app.use(globalRateLimiter);
 
+let sender: MailSender | undefined;
+
 // Health check (no auth required)
 app.get('/health', (req: any, res) => {
-  sendSuccess(res, { status: 'healthy', service: 'notification-service' }, 200, { requestId: req.id });
+  sendSuccess(res, { status: 'healthy', service: 'notification-service', mail: sender?.state() ?? 'off' }, 200, { requestId: req.id });
 });
 
 // Import the SSE route handler
@@ -68,6 +73,9 @@ app.get('/notifications/stream/:userId', rateLimiters.relaxed, sseAuthMiddleware
 // fails closed when that secret is unconfigured (BUG-051). Mounted ahead of authMiddleware.
 app.use('/notifications', pushRouter);
 
+// The off link of an email: its key is the only credential, so it too comes ahead of authMiddleware.
+app.use('/notifications', emailOffRouter);
+
 // Other notification routes with authentication
 app.use(
   '/notifications',
@@ -82,8 +90,7 @@ app.use(
 app.use((err: any, req: any, res: express.Response, _next: NextFunction) => {
   req.logger?.error('Unhandled error', err instanceof Error ? err : new Error(String(err)), {
     method: req.method,
-    path: req.path,
-    body: req.body
+    path: req.path
   });
   sendInternalError(
     res,
@@ -98,6 +105,8 @@ async function initialize() {
   try {
     const dbTimer = logger.timer('database_connection');
     await pool.query('SELECT NOW()');
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     dbTimer();
     logger.info('Database connected successfully');
 
@@ -106,7 +115,8 @@ async function initialize() {
     eventTimer();
     logger.info('Event subscriber initialized successfully');
 
-    app.listen(PORT, () => {
+    sender = startMailSender();
+    const server = app.listen(PORT, () => {
       logger.info('Service started', {
         port: PORT,
         environment: process.env.NODE_ENV || 'development',
@@ -114,6 +124,18 @@ async function initialize() {
         sse_endpoint: '/notifications/stream'
       });
     });
+
+    // Finish the email under way before leaving, and give up the promise that more can be sent (Sprint 164).
+    const shutDown = async (signal: string) => {
+      logger.info('Shutting down', { signal });
+      // A container gets ten seconds. An email that is cut off here is taken up again by the next sender.
+      setTimeout(() => process.exit(0), 9000).unref();
+      server.close();
+      await sender?.stop();
+      process.exit(0);
+    };
+    process.once('SIGTERM', () => void shutDown('SIGTERM'));
+    process.once('SIGINT', () => void shutDown('SIGINT'));
   } catch (error) {
     logger.error('Failed to start server', error instanceof Error ? error : new Error(String(error)));
     process.exit(1);

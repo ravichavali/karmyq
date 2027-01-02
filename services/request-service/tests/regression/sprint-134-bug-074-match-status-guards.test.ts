@@ -78,7 +78,10 @@ describe('BUG-074: DELETE /matches/:id cancels only an exchange in progress', ()
       "AND o.ctid = (SELECT visible_offer.ctid FROM requests.help_offers visible_offer WHERE visible_offer.id = o.id)");
     expect(paramsOf(4)).toEqual(['offer-1']);
     expect(mockPublishEvent).toHaveBeenCalledTimes(1);
-    expect(mockPublishEvent).toHaveBeenCalledWith('match_cancelled', { match_id: 'match-1', request_id: 'req-1', offer_id: 'offer-1' });
+    expect(mockPublishEvent).toHaveBeenCalledWith('match_cancelled', {
+      match_id: 'match-1', request_id: 'req-1', offer_id: 'offer-1',
+      requester_id: 'requester-user', responder_id: 'helper-user', cancelled_by: 'helper-user',
+    });
   });
 
   it('skips the offer statement when the match has no offer', async () => {

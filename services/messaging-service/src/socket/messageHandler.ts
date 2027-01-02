@@ -1,15 +1,17 @@
 import { Server, Socket } from 'socket.io';
-import { sendMessage, isConversationParty } from '../services/messageService';
+import { deliver } from '@karmyq/shared';
+import pool from '../database/db';
+import { isConversationParty, readMessageFor, sendMessage, senderOf } from '../services/messageService';
 import { redisClient, redisSubscriber } from '../config/redis';
+import { assertLiveAccount, SessionEndedError, watchLiveAccount } from '@karmyq/shared/middleware';
 import * as crypto from 'crypto';
 
 // Unique ID for this service instance
 const INSTANCE_ID = crypto.randomUUID();
 console.log(`🚀 Messaging Service Instance ID: ${INSTANCE_ID}`);
 
-// Subscribe to cross-instance messages
-const MESSAGING_CHANNEL = 'karmyq:messaging'; // Channel for new messages
-const TYPING_CHANNEL = 'karmyq:typing';       // Channel for typing events
+/** Says to the other instances that a message was stored. It carries ids only: each one reads the message itself. */
+const MESSAGING_CHANNEL = 'karmyq:messaging';
 
 /**
  * Subscribe without blocking, and without letting a failed subscription take the
@@ -30,36 +32,37 @@ function subscribeInBackground(channel: string, purpose: string, handler: (messa
     .catch((err) => console.error(`Failed to subscribe to ${channel} for ${purpose}:`, err));
 }
 
+/**
+ * Show a stored message to everyone who has this conversation open on this instance, and to the sender's own socket.
+ * Each person goes through the delivery gate on their own (Sprint 164): under its locks the message is read again and the
+ * person must still be one of the two parties, so a message that may no longer reach them isn't shown.
+ */
+async function showMessage(io: Server, conversationId: string, messageId: string, senderId: string, own?: Socket): Promise<void> {
+  const open = [...(io.sockets.adapter.rooms.get(conversationId) ?? [])]
+    .flatMap((id) => io.sockets.sockets.get(id) ?? []);
+  const sockets = new Set(own ? [...open, own] : open);
+  const people = new Set([...sockets].map((socket) => socket.data.userId as string));
+  for (const person of people) {
+    await deliver(pool, {
+      channel: 'chat',
+      recipient: person,
+      actor: senderId,
+      load: (q) => readMessageFor(q, messageId, person),
+    }, (message) => {
+      for (const socket of sockets) if (socket.data.userId === person) socket.emit('new_message', message);
+    }).catch((error) => console.error(`Message ${messageId} could not be shown:`, error));
+  }
+}
+
 export function initializeMessageSocket(io: Server) {
-
-  // Setup Redis Subscriber for cross-instance communication
-  subscribeInBackground(MESSAGING_CHANNEL, 'cross-instance delivery', (message) => {
-    try {
-      const data = JSON.parse(message);
-      // data: { targetInstanceId, socketId, event, payload }
-
-      // Only process if this instance owns the socket
-      if (data.targetInstanceId === INSTANCE_ID) {
-        io.to(data.socketId).emit(data.event, data.payload);
-      }
-    } catch (err) {
-      console.error('Error processing Redis message:', err);
-    }
+  subscribeInBackground(MESSAGING_CHANNEL, 'messages stored by other instances', (text) => {
+    void (async () => {
+      const { type, conversationId, messageId, sourceInstanceId } = JSON.parse(text);
+      if (type !== 'message_stored' || sourceInstanceId === INSTANCE_ID) return;
+      const senderId = await senderOf(messageId);
+      if (senderId) await showMessage(io, conversationId, messageId, senderId);
+    })().catch((error) => console.error('A message from another instance could not be shown:', error));
   });
-
-  subscribeInBackground(TYPING_CHANNEL, 'typing indicators', (message) => {
-    try {
-      const data = JSON.parse(message);
-      // Broadcast typing/stop_typing to room members might be complex with direct sockets
-      // For simplicity, we rely on room broadcasting which Redis Adapter usually handles.
-      // If we are getting manual, we need to find all users in conversation -> look up their instances -> publish to them.
-      // Simplified approach for Custom Redis: 
-      // We will just let the local instance handle its own room broadcasts.
-      // Limitation: Typing indicators might not work across instances without full Socket.IO Redis Adapter.
-      // For this task, we focus on MESSAGE DELIVERY which is the critical blocker.
-    } catch (err) { }
-  });
-
 
   io.on('connection', async (socket: Socket) => {
     const userId = socket.data.userId as string;
@@ -69,6 +72,22 @@ export function initializeMessageSocket(io: Server) {
       socket.disconnect(true);
       return;
     }
+
+    // A socket outlives its check at the door, and one that only listens never sends anything to check. It is asked
+    // again every minute and before anything it does, and closed when its account is gone or signed out (Sprint 164).
+    const session = socket.data.session as { userId: string; iat?: number };
+    const stopWatching = watchLiveAccount(session, () => socket.disconnect(true));
+    socket.on('disconnect', stopWatching);
+    const stillSignedIn = async (): Promise<boolean> => {
+      try {
+        await assertLiveAccount(session);
+        return true;
+      } catch (error) {
+        if (!(error instanceof SessionEndedError)) throw error;
+        socket.disconnect(true);
+        return false;
+      }
+    };
 
     // Register socket in Redis using Hashes for atomic field access
     // user:{userId} -> { socketId, instanceId }
@@ -99,6 +118,7 @@ export function initializeMessageSocket(io: Server) {
     // caller is a party of the conversation's match. Async listener: errors are caught here.
     socket.on('join_conversation', async (conversationId: string) => {
       try {
+        if (!(await stillSignedIn())) return;
         if (!(await isConversationParty(conversationId, userId))) {
           socket.emit('conversation_error', { conversationId, error: 'Not a participant in this conversation' });
           return;
@@ -121,67 +141,18 @@ export function initializeMessageSocket(io: Server) {
       try {
         const { conversationId, content } = data;
         const senderId = userId;
+        if (!(await stillSignedIn())) return;
 
-        // 1. Save to DB
         const message = await sendMessage(conversationId, senderId, content);
-
-        // 2. Emit to local room (works for users connected to THIS instance)
-        socket.to(conversationId).emit('new_message', message);
-        // Emit back to sender (confirm delivery)
-        socket.emit('new_message', message);
-
-        // 3. Handle Cross-Instance Delivery
-        // Problem: socket.to(room) only emits to local sockets in that room.
-        // We need to notify ALL users in the conversation, potentially on other instances.
-        // We need to fetch conversation participants first? 
-        // Or simpler: We don't implement full Room syncing here without Redis Adapter.
-        // The Prompt's solution detailed "User A sends message to User B".
-        // It implied point-to-point via global lookup.
-
-        // LIMITATION: Without fetching all participants of a conversation, we can't manually blast everyone.
-        // BUT, we can rely on `sendMessage` returning the message object, which MIGHT contain participants if we modify it?
-        // Assuming we rely on the FE polling or just direct targets for now?
-        // Let's stick to the prompt's specific "fix": Maps -> Redis.
-
-        // Critical Fix: If we rely on room broadcasting, we really should use @socket.io/redis-adapter.
-        // Implementing custom room sync is hard.
-        // However, sticking to the requested "Manual Redis" approach:
-        // We will assume 1-on-1 mostly or acceptable limitation.
-        // BUT, to fulfill the "Test" requirement: "User A on Instance 1, User B on Instance 2".
-
-        // Let's try to find the "other" user logic.
-        // Since we don't know "who" B is easily from just conversationId in this handler (db lookup needed),
-        // we will implement a "Broadcast to all instances" approach for creating a cohesive virtual room?
-        // No, that floods. 
-
-        // Better: The prompt example showed `Promise<{ socketId, instanceId } | null>`.
-        // This suggests we know the recipient. 
-        // In `send_message` event, we only get conversationId.
-        // The service logic `sendMessage` likely knows the participants.
-        // We should ideally fetch participants from DB (conversation members) and loop them.
-        // But `sendMessage` service function is just imported.
-
-        // Fallback: Use Redis Adapter logic manually?
-        // For now, I will keep the previous `io.to(conversationId).emit` which handles LOCAL.
-        // AND I will publish a "Room Event" to Redis.
-        // Other instances will subscribe to "Room Event" and emit to their local rooms?
-        // Yes! That's how Redis Adapter works basically.
-
+        await showMessage(io, conversationId, message.id as string, senderId, socket);
         await redisClient.publish(MESSAGING_CHANNEL, JSON.stringify({
-          type: 'room_broadcast',
-          room: conversationId,
-          event: 'new_message',
-          payload: message,
-          sourceInstanceId: INSTANCE_ID
+          type: 'message_stored', conversationId, messageId: message.id, sourceInstanceId: INSTANCE_ID,
         }));
-
       } catch (error: any) {
         console.error('Error sending message:', error);
         socket.emit('message_error', { error: error.message });
       }
     });
-
-    // Handle Redis Room Broadcasts (listening logic moved inside init, but here is the logic structure)
 
     socket.on('disconnect', async () => {
       // Cleanup Redis. Same reason as the registration path above: an unhandled
@@ -194,16 +165,5 @@ export function initializeMessageSocket(io: Server) {
       }
       console.log('Client disconnected:', socket.id);
     });
-  });
-
-  // Global subscription handler for Room Broadcasts
-  subscribeInBackground(MESSAGING_CHANNEL, 'room broadcasts', (msg) => {
-    try {
-      const data = JSON.parse(msg);
-      if (data.type === 'room_broadcast' && data.sourceInstanceId !== INSTANCE_ID) {
-        // Re-broadcast to LOCAL sockets in this room
-        io.to(data.room).emit(data.event, data.payload);
-      }
-    } catch (e) { console.error(e); }
   });
 }

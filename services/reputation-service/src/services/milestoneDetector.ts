@@ -126,7 +126,6 @@ async function recordMilestone(
       community_id: communityId,
       milestone_type: milestoneType,
       milestone_value: milestoneValue,
-      description,
       achieved_at: milestone.achieved_at,
     });
   } catch (error) {

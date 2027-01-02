@@ -1,3 +1,4 @@
+import type { Query } from '@karmyq/shared';
 import { query } from '../database/db';
 import { audiencesFor, projectPersonRow, projectPersonRows } from '@karmyq/shared/privacy/person-fields';
 
@@ -263,6 +264,23 @@ export async function sendMessage(conversationId: string, senderId: string, cont
     console.error('Error in sendMessage:', error);
     throw error;
   }
+}
+
+/** Who sent it, or undefined when it is gone. */
+export async function senderOf(messageId: string): Promise<string | undefined> {
+  return (await query('SELECT sender_id FROM messaging.messages WHERE id = $1', [messageId])).rows[0]?.sender_id;
+}
+
+/** One stored message as `userId` sees it, or undefined when it is gone or they are not a party of its conversation. */
+export async function readMessageFor(q: Query, messageId: string, userId: string) {
+  const row = (await q(
+    `SELECT m.*, json_build_object('id', u.id, 'name', u.name) AS sender
+     FROM messaging.messages m JOIN auth.users u ON u.id = m.sender_id
+     WHERE m.id = $1 FOR SHARE OF m`,
+    [messageId]
+  )).rows[0];
+  if (!row || !(await q(PARTY_OF_CONVERSATION_SQL, [row.conversation_id, userId])).rows.length) return undefined;
+  return projectMessage(row);
 }
 
 // Mark messages as read

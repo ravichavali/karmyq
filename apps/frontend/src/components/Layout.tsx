@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import Link from 'next/link'
+import ConfirmEmailLine from './ConfirmEmailLine'
 import NotificationBell from './NotificationBell'
 import { useProvider } from '../contexts/ProviderContext'
 import { clearAuthSession } from '../lib/session'
@@ -73,6 +74,9 @@ function AppMenu({ onLogout }: AppMenuProps) {
             )}
             <Link href="/profile" className={itemClass('/profile')} onClick={close}>
               Profile
+            </Link>
+            <Link href="/settings/account" className={itemClass('/settings/account')} onClick={close}>
+              Account
             </Link>
             <button
               type="button"
@@ -212,6 +216,7 @@ const Layout: React.FC<LayoutProps> = ({ children, title }) => {
       )}
 
       <main>
+        {user && !isAuthPage && <ConfirmEmailLine userId={user.id} />}
         {title && !isAuthPage && (
           <div className="bg-surface-raised border-b border-border">
             <div className="kq-page py-5">

@@ -352,6 +352,10 @@
           "href": "/docs/concepts/adr-008-three-column-dashboard"
         },
         {
+          "label": "Account Email and Signing Out Everywhere",
+          "href": "/docs/concepts/adr-115-account-email-and-signing-out-everywhere"
+        },
+        {
           "label": "— Trust & Reputation —",
           "href": "/docs/concepts",
           "divider": true

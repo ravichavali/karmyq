@@ -7,6 +7,10 @@
 
 ## Recent Changes
 
+- **2027-01-02 (Sprint 164 PR A, ADR-115):** every event holds ids only (shared `events/payloads.ts`): no title, description, message,
+  name or community list. `inventory.borrow_notification_outbox.payload` holds ids too, and a migration trimmed the stored ones.
+  notification-service consumes `match_accepted` (with `accepted_by`) and `match_cancelled` (with `cancelled_by`, which decides who is
+  told and is never shown). `src/middleware/adminAuth.ts` checks the live account like every other token reader.
 - **2026-12-12 (Sprint 153, ADR-111; BUG-127, BUG-130 to BUG-133 fixed; pending deploy):** paths in context and
   live-member reads.
   - **Context routes (R3, P3), `src/routes/pathContext.ts`:** `GET /requests/:requestId/matches/:matchId/{path,trust-card}`

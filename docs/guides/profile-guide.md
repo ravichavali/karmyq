@@ -27,6 +27,12 @@ saved. Clicking a category adds or removes it straight away. (Before Sprint 140 
 every request type ticked and no categories selected, whatever you had saved, and a newly picked category did
 not stay highlighted. Both are fixed.)
 
+## Your account page
+
+**Account** in the menu, or **Email and account settings** on your profile, shows your email address and whether it is confirmed.
+There you can send yourself the link, correct a mistyped address before it is confirmed, and choose whether Karmyq emails you about
+offers. See [Managing Your Notifications](/docs/guides/managing-notifications) for the emails Karmyq sends.
+
 ## Who can see your skills
 
 By default, people who currently share an active community membership with you can see

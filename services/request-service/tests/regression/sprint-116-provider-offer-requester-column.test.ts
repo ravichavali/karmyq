@@ -91,10 +91,6 @@ describe('Sprint 116 provider-offer requester notification lookup', () => {
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject({ success: true, data: { id: 'offer-1' } });
-    expect(mockPublishEvent).toHaveBeenCalledWith('offer_submitted', expect.objectContaining({
-      requesterUserId: REQUESTER,
-      requestId: REQUEST,
-      offerId: 'offer-1',
-    }));
+    expect(mockPublishEvent).toHaveBeenCalledWith('offer_submitted', { offer_id: 'offer-1', request_id: REQUEST }); // who it is for is looked up (Sprint 164)
   });
 });

@@ -8,8 +8,8 @@
  * resolves as the built file's would, and substitutes only the database. EXPO_BASE_URL, when set,
  * comes from the environment the test spawns this with. Only data arrives on stdin, never code.
  *
- * stdin:  JSON { tokens, userIds, title, body, data? } — the database's rows, then the call
- * stdout: one JSON line { sdkVersion, sdkLoadedByRequire, outcome, error?, consoleErrors }
+ * stdin:  JSON { tokens, title, body, data? } — the database's rows, then the call
+ * stdout: one JSON line { sdkVersion, sdkLoadedByRequire, openConnections, outcome, error?, consoleErrors }
  */
 const Module = require('node:module');
 const fs = require('node:fs');
@@ -23,6 +23,7 @@ const DATABASE = path.join(SERVICE_ROOT, 'src', 'database', 'db.ts');
 
 // Nothing but loopback may be dialed from this process, so no run can ever reach exp.host.
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
+const sockets = [];
 const realConnect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function connectLoopbackOnly(...args) {
   const first = Array.isArray(args[0]) ? args[0][0] : args[0];
@@ -30,6 +31,7 @@ net.Socket.prototype.connect = function connectLoopbackOnly(...args) {
   if (host !== undefined && !LOOPBACK.has(host)) {
     throw new Error(`egress blocked: ${host}`);
   }
+  sockets.push(this);
   return realConnect.apply(this, args);
 };
 
@@ -44,7 +46,18 @@ const sdkVersion = JSON.parse(fs.readFileSync(sdkManifest, 'utf8')).version;
 let rows = [];
 require.cache[DATABASE] = Object.assign(new Module(DATABASE, module), {
   loaded: true,
-  exports: { __esModule: true, default: { query: async () => ({ rows }) } },
+  exports: {
+    __esModule: true,
+    default: {
+      connect: async () => ({
+        query: async (sql, params) => (
+          /FROM auth\.users/.test(sql) ? { rows: params[0].map((id) => ({ id })) } // the delivery gate finds every account
+            : /device_push_tokens/.test(sql) ? { rows } : { rows: [] }
+        ),
+        release: () => undefined,
+      }),
+    },
+  },
 });
 
 let sdkLoadedByRequire = false;
@@ -62,7 +75,9 @@ console.error = (...args) => {
 };
 
 function finish(report) {
-  const line = JSON.stringify({ sdkVersion, ...report, sdkLoadedByRequire, consoleErrors });
+  // Asked as the call settles, since leaving this process closes every connection anyway.
+  const openConnections = sockets.filter((socket) => !socket.destroyed).length;
+  const line = JSON.stringify({ sdkVersion, openConnections, ...report, sdkLoadedByRequire, consoleErrors });
   process.stdout.write(`${line}\n`, () => process.exit(0));
 }
 
@@ -74,8 +89,8 @@ process.stdin.on('data', (chunk) => {
 process.stdin.on('end', () => {
   const call = JSON.parse(stdin);
   rows = call.tokens.map((token) => ({ expo_push_token: token }));
-  const { sendPushToUsers } = require(SOURCE);
-  sendPushToUsers(call.userIds, call.title, call.body, call.data).then(
+  const { sendPush } = require(SOURCE);
+  sendPush({ recipient: 'user-1', actor: null, title: call.title, body: call.body, data: call.data }).then(
     () => finish({ outcome: 'resolved' }),
     (err) => finish({ outcome: 'rejected', error: util.inspect(err, { depth: 4 }) }),
   );

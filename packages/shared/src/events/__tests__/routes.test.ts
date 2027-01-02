@@ -22,12 +22,13 @@ describe('event routing table (ADR-101)', () => {
     expect([...EVENT_CONSUMERS]).toEqual(['notification']);
     expect(eventsFor('notification')).toEqual([
       'dibs_accepted', 'dibs_declined', 'dibs_expired', 'dibs_submitted', 'fusion_vote_closed', 'fusion_vote_started',
-      'join_request_created', 'match_created', 'match_reminder', 'offer_accepted',
+      'join_request_created', 'match_accepted', 'match_cancelled', 'match_created', 'match_reminder', 'offer_accepted',
       'offer_declined', 'offer_submitted', 'preferred_provider_selected', 'provider_review_received',
       'provider_went_on_duty', 'request_created', 'split_vote_closed', 'split_vote_started',
     ]);
     expect(Object.keys(DEDICATED_EVENTS).sort()).toEqual(['directed_request_created', 'match_completed', 'skill_endorsement_changed']);
-    expect(UNCONSUMED_EVENTS.size).toBe(21);
+    // Sprint 164: the other person hears when an offer is accepted and when an exchange is cancelled.
+    expect(UNCONSUMED_EVENTS.size).toBe(19);
   });
 
   it('never names the shared legacy queue', () => {

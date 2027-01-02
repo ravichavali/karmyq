@@ -4,7 +4,10 @@ import jwt from 'jsonwebtoken';
 
 // Exercise index.ts's real mount and JWT middleware. Only DB/queue boot cross the boundary.
 const mockQuery = jest.fn();
-jest.mock('../../src/database/db', () => ({ query: (...args: unknown[]) => mockQuery(...args), initDatabase: async () => {} }));
+// The live account check (Sprint 164) is answered here, so each case still counts only the route's own queries.
+const mockLiveCheck = (sql: unknown) => (String(sql).includes('sessions_valid_from')
+  ? { rows: [{ valid_from: null }], rowCount: 1 } : undefined);
+jest.mock('../../src/database/db', () => ({ query: async (...args: unknown[]) => mockLiveCheck(args[0]) ?? mockQuery(...args), initDatabase: async () => {} }));
 jest.mock('../../src/events/publisher', () => ({ initEventPublisher: async () => {}, publishEvent: jest.fn() }));
 
 const VIEWER = '11111111-1111-4111-8111-111111111111';

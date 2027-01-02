@@ -1,7 +1,7 @@
 import axios, { InternalAxiosRequestConfig } from 'axios'
 import { buildValidateInvitationUrl } from './socialGraphUrls'
 import { decodeJwtPayload } from './jwt'
-import { clearAuthSession, getAuthSessionGeneration, persistMembershipToken } from './session'
+import { clearAuthSession, getAuthSessionGeneration, inTurn, persistMembershipToken } from './session'
 
 const AUTH_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'
 const COMMUNITY_API_URL = process.env.NEXT_PUBLIC_COMMUNITY_API_URL || 'http://localhost:3002'
@@ -36,8 +36,8 @@ function refreshError(code: 'AUTH_SESSION_CHANGED' | 'AUTH_REFRESH_REQUIRED' | '
 /** One refresh rotation per selected login, shared with automatic 401 handling. No navigation here. */
 export function refreshAuthSession(options: { afterPending?: boolean } = {}): Promise<RefreshedSession> {
   const identity = currentIdentity()
-  const storedRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null
-  if (!identity || identity.demo || !storedRefreshToken) return Promise.reject(refreshError('AUTH_REFRESH_REQUIRED'))
+  const hasRefreshToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('refreshToken'))
+  if (!identity || identity.demo || !hasRefreshToken) return Promise.reject(refreshError('AUTH_REFRESH_REQUIRED'))
   if (refreshFlight && sameIdentity(refreshFlight.identity, identity)) {
     if (!options.afterPending) return refreshFlight.promise
     // Admission may commit after this flight read its memberships. Rotate again after it settles.
@@ -47,36 +47,39 @@ export function refreshAuthSession(options: { afterPending?: boolean } = {}): Pr
     })
   }
 
-  const promise = (async () => {
-    const stored = localStorage.getItem('user')
-    let user: any
-    try { user = stored ? JSON.parse(stored) : null } catch { throw refreshError('AUTH_REFRESH_INVALID') }
-    if (user?.id !== identity.userId) throw refreshError('AUTH_REFRESH_INVALID')
-    const replacing = localStorage.getItem('token')
-    // Raw axios avoids recursive refresh on a refresh-endpoint 401.
-    const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken: storedRefreshToken })
-    const data = response.data?.data ?? response.data
-    const payload = typeof data?.token === 'string' ? decodeJwtPayload(data.token) : null
-    if (typeof data?.refreshToken !== 'string' || !data.refreshToken || payload?.userId !== identity.userId
-      || payload?.sessionMode === 'demo_read_only' || !Array.isArray(payload?.communities)
-      || !payload.communities.every((community: any) => typeof community?.id === 'string'
-        && typeof community?.name === 'string' && (typeof community?.role === 'string' || community?.role === null))) {
-      throw refreshError('AUTH_REFRESH_INVALID')
-    }
-    if (!sameIdentity(identity, currentIdentity()) || localStorage.getItem('refreshToken') !== storedRefreshToken) {
-      throw refreshError('AUTH_SESSION_CHANGED')
-    }
-    // Validate everything before any write; keep profile/identity fields from this selected account.
-    localStorage.setItem('refreshToken', data.refreshToken)
-    if (localStorage.getItem('token') !== replacing) {
+  // Sprint 164: a refresh token works once. Two tabs wake up with the same one, so they take turns, and the second reads
+  // the token that the first has stored. Otherwise one of them would be refused and sign both out.
+  const promise = inTurn('refresh', async () => {
+    for (;;) {
+      if (!sameIdentity(identity, currentIdentity())) throw refreshError('AUTH_SESSION_CHANGED')
+      const storedRefreshToken = localStorage.getItem('refreshToken')
+      const stored = localStorage.getItem('user')
+      let user: any
+      try { user = stored ? JSON.parse(stored) : null } catch { throw refreshError('AUTH_REFRESH_INVALID') }
+      if (user?.id !== identity.userId) throw refreshError('AUTH_REFRESH_INVALID')
+      const replacing = localStorage.getItem('token')
+      // Raw axios avoids recursive refresh on a refresh-endpoint 401.
+      const response = await axios.post(`${AUTH_API_URL}/auth/refresh`, { refreshToken: storedRefreshToken })
+      const data = response.data?.data ?? response.data
+      const payload = typeof data?.token === 'string' ? decodeJwtPayload(data.token) : null
+      if (typeof data?.refreshToken !== 'string' || !data.refreshToken || payload?.userId !== identity.userId
+        || payload?.sessionMode === 'demo_read_only' || !Array.isArray(payload?.communities)
+        || !payload.communities.every((community: any) => typeof community?.id === 'string'
+          && typeof community?.name === 'string' && (typeof community?.role === 'string' || community?.role === null))) {
+        throw refreshError('AUTH_REFRESH_INVALID')
+      }
+      if (!sameIdentity(identity, currentIdentity()) || localStorage.getItem('refreshToken') !== storedRefreshToken) {
+        throw refreshError('AUTH_SESSION_CHANGED')
+      }
+      // Validate everything before any write; keep profile/identity fields from this selected account.
+      localStorage.setItem('refreshToken', data.refreshToken)
       // Sprint 162: a join or leave landed while this was on its way, so this answer may list the communities from
       // before it. Keep that newer token and ask once more, rather than put the older list back.
-      refreshFlight = undefined
-      return refreshAuthSession()
+      if (localStorage.getItem('token') !== replacing) continue
+      persistMembershipToken(data.token)
+      return { token: data.token, userId: identity.userId, communities: payload.communities } as RefreshedSession
     }
-    persistMembershipToken(data.token)
-    return { token: data.token, userId: identity.userId, communities: payload.communities }
-  })()
+  })
   const flight = { identity, promise }
   refreshFlight = flight
   void promise.finally(() => { if (refreshFlight === flight) refreshFlight = undefined }).catch(() => {})
@@ -745,8 +748,23 @@ export const requestService = {
     requestApi.post(`/requests/${id}/propose-match`, data),
 }
 
+/** The account's address and getting back in (Sprint 164). Links carry a one-time token that only a press sends. */
+export const accountService = {
+  capabilities: () => api.get<{ reset_password: boolean; confirm_email: boolean }>('/auth/capabilities'),
+  requestReset: (email: string) => api.post('/auth/password-reset/request', { email }),
+  completeReset: (token: string, password: string) => api.post('/auth/password-reset/complete', { token, password }),
+  confirmEmail: (token: string) => api.post('/auth/email/confirm', { token }),
+  getEmail: () => api.get<{ email: string; confirmed: boolean }>('/auth/email'),
+  resendConfirmation: () => api.post<{ queued: boolean }>('/auth/email/resend'),
+  changeEmail: (email: string, password: string) =>
+    api.put<{ email: string; confirmed: boolean; queued: boolean }>('/auth/email', { email, password }),
+}
+
 // Notification Service API Methods
 export const notificationService = {
+  /** The off link of an email. The key is all it needs, so it works signed out and on another device. */
+  turnEmailOff: (key: string) => notificationApi.post('/notifications/email-off', undefined, { params: { key } }),
+
   getNotifications: (userId: string, params?: { limit?: number; offset?: number }) =>
     notificationApi.get(`/notifications/${userId}`, { params }),
 

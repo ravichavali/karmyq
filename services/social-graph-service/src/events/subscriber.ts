@@ -23,7 +23,7 @@ export async function handleEndorsementChanged(payload: EndorsementChangedPayloa
   const { endorser_id, endorsee_id } = payload ?? ({} as EndorsementChangedPayload);
   if (!isUuid(endorser_id) || !isUuid(endorsee_id) || endorser_id === endorsee_id) {
     // Terminal: a malformed payload can never succeed, so dropping it beats ten retries and a parked failed job.
-    logger.error('Dropping invalid skill_endorsement_changed payload: endorsement needs two distinct user ids', undefined, { payload });
+    logger.error('Dropping invalid skill_endorsement_changed payload: endorsement needs two distinct user ids');
     return;
   }
   // The reconcile clears the pair's cached paths inside its own transaction when it changes an edge.
@@ -99,7 +99,7 @@ export async function initEventSubscriber() {
   try {
     // When a match completes, the direct edge now exists — clear cached paths for these two users
     const handleCompletion = async (job: Queue.Job) => {
-      logger.info('Processing match_completed event', job.data);
+      logger.info('Processing match_completed', { jobId: job.id });
       await handleMatchCompleted(job.data.payload as MatchCompletedPayload);
     };
     completionQueue.process('match_completed', handleCompletion);

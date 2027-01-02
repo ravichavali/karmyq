@@ -7,6 +7,13 @@
 
 Real-time chat messaging between users via WebSocket (Socket.IO). Enables requester and helper to communicate before, during, and after help exchanges.
 
+**Sprint 164 PR A (ADR-115).** A chat message reaches a socket only through the shared delivery gate. `send_message` stores
+the message, then `showMessage` (`src/socket/messageHandler.ts`) asks `deliver()` once for each participant who is online here:
+under the locks it reads the message (`readMessageFor`), and only then emits. Other instances learn of it from Redis, which carries
+`{ type: 'message_stored', conversationId, messageId, sourceInstanceId }` and no words, and each does the same for its own sockets.
+A socket is refused at the door when its account has signed out since the token was made, and is asked again each minute. Errors
+no longer log the request body. Test: `tests/regression/sprint-164-message-delivery.test.ts`.
+
 ## Database Schema
 
 ### Tables Owned by This Service

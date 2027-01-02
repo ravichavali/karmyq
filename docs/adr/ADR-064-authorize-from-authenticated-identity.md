@@ -4,6 +4,7 @@
 
 **Status**: Implemented
 **Date**: 2026-06-02
+**Amended**: 2027-01-02 (Sprint 164): a password reset ends a leaked access token before its hour is up ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md))
 **Deciders**: Engineering
 
 ## In plain words
@@ -14,9 +15,9 @@ Sprint 83 applied the rule to three actions on a match, a helper paired with a r
 
 Why it matters: before Sprint 83, any signed-in person could take those actions on someone else's match by sending a participant's ID. A forged completion could award karma, points for giving and getting help.
 
-What it means for you: as a member, nobody can accept, reject or complete your match by sending your ID. The record accepts a known cost: a leaked token stays usable for up to an hour.
+What it means for you: as a member, nobody can accept, reject or complete your match by sending your ID. The record accepted a known cost: a leaked token stayed usable for up to an hour. Since [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md), Accepted, a password reset ends it at once.
 
-Does it still hold? Yes: the record is marked Implemented. It lists two follow-ups. It says cancelling a match still read the ID from the request, with the same flaw, and other server programs needed checking for it. It does not say whether either was done. [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md), Implemented, applies this rule to the list of your own communities. It would change nothing here. We found no later record that changes it.
+Does it still hold? Yes: the record is marked Implemented. It lists two follow-ups. It says cancelling a match still read the ID from the request, with the same flaw, and other server programs needed checking for it. It does not say whether either was done. [ADR-103](ADR-103-authenticated-listings-and-simulation-containment.md), Implemented, applies this rule to the list of your own communities. It would change nothing here.
 
 ## For builders
 
@@ -105,7 +106,9 @@ oversight.
 **Negative / trade-offs**
 - Clients must be authenticated for these actions (already true behind
   `authMiddleware`); there is no "act on behalf of" path via body id (intended).
-- The 1h token TTL remains a known, accepted exposure window for a leaked token.
+- The 1h token TTL remains a known, accepted exposure window for a leaked token. Since Sprint 164 a password
+  reset, or a refresh token that comes back after its use, closes it early: each service checks the token against its account on every request, and an open stream is
+  checked every minute ([ADR-115](ADR-115-account-email-and-signing-out-everywhere.md)).
 
 ### Follow-ups
 

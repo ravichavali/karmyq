@@ -14,6 +14,7 @@ import { initTrustScoreRefresh } from './cron/trustScoreRefresh';
 import { createLogger, requestLoggingMiddleware } from '@karmyq/shared/utils/logger';
 import {
   authMiddleware,
+  installLiveAccountCheck,
   optionalTenantMiddleware,
   dbContextMiddleware,
   globalRateLimiter,
@@ -98,8 +99,7 @@ app.use((req: any, res: Response) => {
 app.use((err: Error, req: any, res: Response, next: NextFunction) => {
   req.logger?.error('Unhandled error', err, {
     method: req.method,
-    path: req.path,
-    body: req.body
+    path: req.path
   });
   sendInternalError(
     res,
@@ -114,6 +114,8 @@ async function start() {
   try {
     const dbTimer = logger.timer('database_connection');
     await initDatabase();
+    // Sprint 164: every request asks whether the token's account still stands behind it. Without this, production refuses.
+    installLiveAccountCheck((sql, params) => pool.query(sql, params));
     dbTimer();
     logger.info('Database connected successfully');
 

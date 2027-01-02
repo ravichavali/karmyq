@@ -508,6 +508,78 @@ END;
 $$;
 
 --
+-- Name: can_mail(text); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.can_mail(wanted text) RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT notifications.mail_ready() AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE state IN ('queued', 'sending') OR sent_at > now() - interval '24 hours'
+  ) < (
+    SELECT CASE WHEN wanted = 'reset_password' THEN daily_limit ELSE floor(daily_limit * 0.8) END
+    FROM notifications.mail_state
+  )
+$$;
+
+--
+-- Name: mail_ready(); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.mail_ready() RETURNS boolean
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM notifications.mail_state AS state
+    JOIN pg_catalog.pg_locks AS held ON held.pid = state.holder_pid
+    WHERE state.ready
+      AND held.locktype = 'advisory' AND held.granted
+      AND held.classid = 164 AND held.objid = 1 AND held.objsubid = 2
+      AND held.database = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
+  )
+$$;
+
+--
+-- Name: queue_email(uuid, text, uuid); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.queue_email(for_user uuid, wanted text, about uuid DEFAULT NULL::uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = for_user FOR KEY SHARE;
+  IF NOT FOUND THEN RETURN FALSE; END IF;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail(wanted) THEN RETURN FALSE; END IF;
+  IF about IS NULL AND (
+    SELECT count(*) FROM notifications.email_outbox
+    WHERE user_id = for_user AND kind = wanted AND created_at > now() - interval '1 hour'
+  ) >= 3 THEN RETURN FALSE; END IF;
+  INSERT INTO notifications.email_outbox (user_id, kind, subject_id) VALUES (for_user, wanted, about)
+  ON CONFLICT (user_id, kind, subject_id) WHERE subject_id IS NOT NULL DO NOTHING;
+  RETURN FOUND;
+END
+$$;
+
+--
+-- Name: queue_resets(uuid[]); Type: FUNCTION; Schema: notifications; Owner: -
+--
+
+CREATE FUNCTION notifications.queue_resets(accounts uuid[]) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM 1 FROM auth.users WHERE id = ANY(accounts) ORDER BY id FOR KEY SHARE;
+  PERFORM pg_advisory_xact_lock(164, 2);
+  IF NOT notifications.can_mail('reset_password') THEN RETURN FALSE; END IF;
+  PERFORM notifications.queue_email(account, 'reset_password') FROM unnest(accounts) AS account;
+  RETURN TRUE;
+END
+$$;
+
+--
 -- Name: set_notification_expires_at(); Type: FUNCTION; Schema: notifications; Owner: -
 --
 
@@ -708,6 +780,21 @@ $$;
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
+
+--
+-- Name: account_tokens; Type: TABLE; Schema: auth; Owner: -
+--
+
+CREATE TABLE auth.account_tokens (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    purpose text NOT NULL,
+    token_hash text NOT NULL,
+    email text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT account_tokens_purpose_check CHECK ((purpose = ANY (ARRAY['confirm_email'::text, 'reset_password'::text])))
+);
 
 --
 -- Name: device_push_tokens; Type: TABLE; Schema: auth; Owner: -
@@ -1012,8 +1099,16 @@ CREATE TABLE auth.users (
     federation_privacy jsonb DEFAULT '{"profile_visibility": "federated", "activity_visibility": "federated", "reputation_visibility": "federated"}'::jsonb,
     show_connection_path boolean DEFAULT true,
     show_who_invited_me boolean DEFAULT true,
-    show_who_i_invited boolean DEFAULT false
+    show_who_i_invited boolean DEFAULT false,
+    email_confirmed_at timestamp with time zone,
+    sessions_valid_from timestamp with time zone
 );
+
+--
+-- Name: COLUMN users.sessions_valid_from; Type: COMMENT; Schema: auth; Owner: -
+--
+
+COMMENT ON COLUMN auth.users.sessions_valid_from IS 'Access tokens issued before this moment are refused by every service. NULL: none are.';
 
 --
 -- Name: activities; Type: TABLE; Schema: communities; Owner: -
@@ -2200,6 +2295,32 @@ CREATE TABLE messaging.messages (
 );
 
 --
+-- Name: email_outbox; Type: TABLE; Schema: notifications; Owner: -
+--
+
+CREATE TABLE notifications.email_outbox (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    user_id uuid NOT NULL,
+    kind text NOT NULL,
+    subject_id uuid,
+    state text DEFAULT 'queued'::text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_attempt_at timestamp with time zone DEFAULT now() NOT NULL,
+    claimed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    last_error text,
+    CONSTRAINT email_outbox_kind_check CHECK ((kind = ANY (ARRAY['confirm_email'::text, 'reset_password'::text, 'offer_received'::text, 'offer_accepted'::text]))),
+    CONSTRAINT email_outbox_state_check CHECK ((state = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'dropped'::text])))
+);
+
+--
+-- Name: COLUMN email_outbox.last_error; Type: COMMENT; Schema: notifications; Owner: -
+--
+
+COMMENT ON COLUMN notifications.email_outbox.last_error IS 'A code from our own list, never a mail server''s words.';
+
+--
 -- Name: global_preferences; Type: TABLE; Schema: notifications; Owner: -
 --
 
@@ -2208,12 +2329,27 @@ CREATE TABLE notifications.global_preferences (
     user_id uuid NOT NULL,
     in_app_enabled boolean DEFAULT true,
     push_enabled boolean DEFAULT true,
-    email_enabled boolean DEFAULT false,
+    email_enabled boolean DEFAULT true,
     quiet_hours_start time without time zone,
     quiet_hours_end time without time zone,
     timezone character varying(50) DEFAULT 'UTC'::character varying,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
-    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
+    updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
+    email_off_key uuid DEFAULT gen_random_uuid() NOT NULL
+);
+
+--
+-- Name: mail_state; Type: TABLE; Schema: notifications; Owner: -
+--
+
+CREATE TABLE notifications.mail_state (
+    singleton boolean DEFAULT true NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    reason text DEFAULT 'off'::text NOT NULL,
+    holder_pid integer,
+    daily_limit integer DEFAULT 0 NOT NULL,
+    checked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mail_state_one_row CHECK (singleton)
 );
 
 --
@@ -2246,7 +2382,7 @@ CREATE TABLE notifications.preferences (
     event_type character varying(50) NOT NULL,
     in_app_enabled boolean DEFAULT true,
     push_enabled boolean DEFAULT true,
-    email_enabled boolean DEFAULT false,
+    email_enabled boolean DEFAULT true,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP
 );
@@ -3125,6 +3261,20 @@ CREATE VIEW social_graph.trust_edges_live AS
      LEFT JOIN social_graph.trust_decay_config global ON ((global.community_id IS NULL)));
 
 --
+-- Name: account_tokens account_tokens_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.account_tokens
+    ADD CONSTRAINT account_tokens_pkey PRIMARY KEY (id);
+
+--
+-- Name: account_tokens account_tokens_token_hash_key; Type: CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.account_tokens
+    ADD CONSTRAINT account_tokens_token_hash_key UNIQUE (token_hash);
+
+--
 -- Name: device_push_tokens device_push_tokens_pkey; Type: CONSTRAINT; Schema: auth; Owner: -
 --
 
@@ -3867,6 +4017,13 @@ ALTER TABLE ONLY messaging.messages
     ADD CONSTRAINT messages_pkey PRIMARY KEY (id);
 
 --
+-- Name: email_outbox email_outbox_pkey; Type: CONSTRAINT; Schema: notifications; Owner: -
+--
+
+ALTER TABLE ONLY notifications.email_outbox
+    ADD CONSTRAINT email_outbox_pkey PRIMARY KEY (id);
+
+--
 -- Name: global_preferences global_preferences_pkey; Type: CONSTRAINT; Schema: notifications; Owner: -
 --
 
@@ -3879,6 +4036,13 @@ ALTER TABLE ONLY notifications.global_preferences
 
 ALTER TABLE ONLY notifications.global_preferences
     ADD CONSTRAINT global_preferences_user_id_key UNIQUE (user_id);
+
+--
+-- Name: mail_state mail_state_pkey; Type: CONSTRAINT; Schema: notifications; Owner: -
+--
+
+ALTER TABLE ONLY notifications.mail_state
+    ADD CONSTRAINT mail_state_pkey PRIMARY KEY (singleton);
 
 --
 -- Name: notifications notifications_pkey; Type: CONSTRAINT; Schema: notifications; Owner: -
@@ -4294,6 +4458,18 @@ ALTER TABLE ONLY social_graph.trust_edges
     ADD CONSTRAINT trust_edges_user_id_a_user_id_b_community_id_key UNIQUE (user_id_a, user_id_b, community_id);
 
 --
+-- Name: idx_account_tokens_expires; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX idx_account_tokens_expires ON auth.account_tokens USING btree (expires_at);
+
+--
+-- Name: idx_account_tokens_user; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX idx_account_tokens_user ON auth.account_tokens USING btree (user_id, purpose);
+
+--
 -- Name: idx_auth_sessions_user_id; Type: INDEX; Schema: auth; Owner: -
 --
 
@@ -4484,6 +4660,12 @@ CREATE INDEX idx_user_tags_skill_slug ON auth.user_tags USING btree (skill_slug)
 --
 
 CREATE INDEX idx_user_tags_user_id ON auth.user_tags USING btree (user_id);
+
+--
+-- Name: idx_users_email_lower; Type: INDEX; Schema: auth; Owner: -
+--
+
+CREATE INDEX idx_users_email_lower ON auth.users USING btree (lower(btrim((email)::text)));
 
 --
 -- Name: idx_users_invited_by; Type: INDEX; Schema: auth; Owner: -
@@ -4970,6 +5152,36 @@ CREATE INDEX idx_messages_not_forgotten ON messaging.messages USING btree (creat
 --
 
 CREATE INDEX idx_messages_sender_id ON messaging.messages USING btree (sender_id);
+
+--
+-- Name: email_outbox_once_per_subject; Type: INDEX; Schema: notifications; Owner: -
+--
+
+CREATE UNIQUE INDEX email_outbox_once_per_subject ON notifications.email_outbox USING btree (user_id, kind, subject_id) WHERE (subject_id IS NOT NULL);
+
+--
+-- Name: global_preferences_email_off_key; Type: INDEX; Schema: notifications; Owner: -
+--
+
+CREATE UNIQUE INDEX global_preferences_email_off_key ON notifications.global_preferences USING btree (email_off_key);
+
+--
+-- Name: idx_email_outbox_due; Type: INDEX; Schema: notifications; Owner: -
+--
+
+CREATE INDEX idx_email_outbox_due ON notifications.email_outbox USING btree (next_attempt_at) WHERE (state = ANY (ARRAY['queued'::text, 'sending'::text]));
+
+--
+-- Name: idx_email_outbox_recent; Type: INDEX; Schema: notifications; Owner: -
+--
+
+CREATE INDEX idx_email_outbox_recent ON notifications.email_outbox USING btree (user_id, kind, created_at);
+
+--
+-- Name: idx_email_outbox_sent; Type: INDEX; Schema: notifications; Owner: -
+--
+
+CREATE INDEX idx_email_outbox_sent ON notifications.email_outbox USING btree (sent_at) WHERE (sent_at IS NOT NULL);
 
 --
 -- Name: idx_notifications_created_at; Type: INDEX; Schema: notifications; Owner: -
@@ -5708,6 +5920,13 @@ CREATE TRIGGER trigger_ui_schemas_updated_at BEFORE UPDATE ON requests.ui_schema
 --
 
 CREATE TRIGGER trigger_validation_rules_updated_at BEFORE UPDATE ON requests.validation_rules FOR EACH ROW EXECUTE FUNCTION public.update_validation_rules_updated_at();
+
+--
+-- Name: account_tokens account_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
+--
+
+ALTER TABLE ONLY auth.account_tokens
+    ADD CONSTRAINT account_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
 -- Name: device_push_tokens device_push_tokens_user_id_fkey; Type: FK CONSTRAINT; Schema: auth; Owner: -
@@ -6562,6 +6781,13 @@ ALTER TABLE ONLY messaging.messages
 
 ALTER TABLE ONLY messaging.messages
     ADD CONSTRAINT messages_sender_id_fkey FOREIGN KEY (sender_id) REFERENCES auth.users(id);
+
+--
+-- Name: email_outbox email_outbox_user_id_fkey; Type: FK CONSTRAINT; Schema: notifications; Owner: -
+--
+
+ALTER TABLE ONLY notifications.email_outbox
+    ADD CONSTRAINT email_outbox_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
 -- Name: global_preferences global_preferences_user_id_fkey; Type: FK CONSTRAINT; Schema: notifications; Owner: -
@@ -7549,5 +7775,6 @@ INSERT INTO public.schema_migrations (migration_name) VALUES
   ('20261202-invitation-code-hardening.sql'),
   ('20261216-community-decay-settings.sql'),
   ('20261219-emergency-radio-policy.sql'),
-  ('20261230-community-admission-truth.sql')
+  ('20261230-community-admission-truth.sql'),
+  ('20270101-account-email.sql')
 ON CONFLICT (migration_name) DO NOTHING;

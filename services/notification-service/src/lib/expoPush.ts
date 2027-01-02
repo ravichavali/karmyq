@@ -1,3 +1,4 @@
+import { cuttableDispatcher, deliver, type Query } from '@karmyq/shared';
 import pool from '../database/db';
 
 // expo-server-sdk is pure ESM. This service compiles with "module": "commonjs", so tsc emits the
@@ -6,47 +7,55 @@ import pool from '../database/db';
 // module __esModule, and the named export does not depend on that.
 // tests/regression/sprint-131-expo-push-real-sdk.test.ts runs this exact path.
 let _ExpoClass: any = null;
-let _expoInstance: any = null;
 
-async function getExpoModule(): Promise<{ Expo: any; expo: any }> {
+async function getExpoClass(): Promise<any> {
   if (!_ExpoClass) {
     const mod = await import('expo-server-sdk');
     _ExpoClass = mod.Expo;
-    _expoInstance = new _ExpoClass();
   }
-  return { Expo: _ExpoClass, expo: _expoInstance };
+  return _ExpoClass;
 }
 
-export async function sendPushToUsers(
-  userIds: string[],
-  title: string,
-  body: string,
-  data?: Record<string, unknown>
-): Promise<void> {
-  if (userIds.length === 0) return;
+export interface Push {
+  recipient: string;
+  /** The person the push is about, or null when it is about nobody. The delivery gate checks both. */
+  actor: string | null;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+  /** Is what it says still true? Asked under the gate's locks; it must hold the row that it reads (`FOR SHARE`). */
+  stillTrue?: (q: Query) => Promise<boolean>;
+}
 
-  const result = await pool.query(
-    `SELECT expo_push_token FROM auth.device_push_tokens
-     WHERE user_id = ANY($1)`,
-    [userIds]
-  );
-
-  const tokens: string[] = result.rows.map((r: { expo_push_token: string }) => r.expo_push_token);
-  if (tokens.length === 0) return;
-
-  const { Expo, expo } = await getExpoModule();
-
-  const messages = tokens
-    .filter((token: string) => Expo.isExpoPushToken(token))
-    .map((to: string) => ({ to, title, body, data: data ?? {} }));
-
-  const chunks = expo.chunkPushNotifications(messages);
-  for (const chunk of chunks) {
-    const tickets = await expo.sendPushNotificationsAsync(chunk);
-    for (const ticket of tickets) {
-      if (ticket.status === 'error') {
-        console.error('[expoPush] Push ticket error:', ticket.message, ticket.details);
+/** Push to every phone of one person, through the delivery gate. Answers false when nothing was sent. */
+export async function sendPush({ recipient, actor, title, body, data, stillTrue }: Push): Promise<boolean> {
+  const Expo = await getExpoClass();
+  return deliver(pool, {
+    channel: 'push',
+    recipient,
+    actor,
+    load: async (q) => {
+      if (stillTrue && !(await stillTrue(q))) return undefined;
+      // Held like the rest: a phone that signs out, or changes hands, waits for a push that is leaving.
+      const { rows } = await q('SELECT expo_push_token FROM auth.device_push_tokens WHERE user_id = $1 FOR SHARE', [recipient]);
+      const tokens = rows.map((row: { expo_push_token: string }) => row.expo_push_token).filter((token) => Expo.isExpoPushToken(token));
+      return tokens.length ? tokens : undefined;
+    },
+  }, async (tokens, signal) => {
+    const expo = new Expo({ httpAgent: cuttableDispatcher(signal) });
+    const send = async () => {
+      for (const chunk of expo.chunkPushNotifications(tokens.map((to) => ({ to, title, body, data: data ?? {} })))) {
+        for (const ticket of await expo.sendPushNotificationsAsync(chunk)) {
+          if (ticket.status === 'error') {
+            // A code of Expo's. Its message quotes the phone's token.
+            console.error('[expoPush] Push ticket error:', ticket.details?.error ?? 'unknown');
+          }
+        }
       }
-    }
-  }
+    };
+    // Nothing can leave after the abort, so there is no need to wait for the SDK to notice it.
+    await Promise.race([send(), new Promise<never>((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    })]);
+  });
 }

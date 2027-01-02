@@ -88,6 +88,26 @@ list, or from a community's own page if you followed a link straight there. You 
 location or interests. Your first join works exactly like an invited arrival — minus the inviter —
 whichever page you join from.
 
+## Confirm your email
+
+After you sign up, Karmyq sends you a link to confirm your address. Open it and press **Confirm my email**. You can use Karmyq
+before you do. Confirming matters for later: a confirmed address is how you hear about offers by email.
+
+A line at the top of the page reminds you until you confirm or hide it. Typed the address wrong? Open **Account** in the menu,
+choose **Correct the address** and enter your password. An address can be corrected until it is confirmed. The link lasts seven
+days, and **Send me the link** on the same page sends a new one.
+
+If Karmyq can't send email right now, the page says so and you can confirm later.
+
+## Getting back in
+
+Forgot your password? Choose **Forgot your password?** on the login page and enter the address you signed up with. If it has an
+account, a link is on its way. It works for one hour and once. Karmyq gives the same answer for every address, so nobody can use
+the page to find out who is a member.
+
+The link opens a page where you choose a new password. That signs the account out on every device, so anyone who was using it has
+to sign in again with the new password. In the phone app, **Forgot your password?** opens the same page in your browser.
+
 ## The arrival moment
 
 After your first join — either path — you land on a welcome screen showing your **first belonging

@@ -2,7 +2,7 @@
 **Nav group**: foundation
 **Nav order**: 170
 
-**Status**: Implemented (Sprint 133 PR Q v11.88.0 `36a9972f`, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer) and Sprint 150 (dormant karma consumer retired)
+**Status**: Implemented (Sprint 133 PR Q v11.88.0 `36a9972f`, deployed 2026-10-16, CI/CD 38948723833); amended Sprint 134 PR L (legacy handlers removed, reputation no longer a consumer), Sprint 150 (dormant karma consumer retired) and Sprint 164 (jobs hold ids only; two exchange events consumed)
 **Date**: 2026-10-15
 **Sprint**: 133 — PR Q (BUG-060, HIGH)
 **Deciders**: Maintainer (ADR number allocated, BUG-066 and unconsumed-event policy decided 2026-10-15); Claude (implementation)
@@ -17,7 +17,7 @@ Under the rule, every event name is sorted exactly once. One service handles it,
 
 What it means for you: the record says routed events are no longer lost to the wrong service. Contributors must add every new event to the table, or the gate fails.
 
-Does it still hold? The record is marked Implemented. Sprint 134 removed the old shared-queue handlers. It also made the notification service the only service the table routes events to. Reputation stopped being one and keeps its own separate queues. Sprint 150 retired the unpublished `karma_awarded` route and dormant notification handler. Sixteen routed notification events remain. Its template and type remain without transport. The record names [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) as related. It ties them to the completion, directed-notification and endorsement queues, and it leaves those queues as they are. We found no other later record that changes it.
+Does it still hold? The record is marked Implemented. Sprint 134 removed the old shared-queue handlers. It also made the notification service the only service the table routes events to. Reputation stopped being one and keeps its own separate queues. Sprint 150 retired the unpublished `karma_awarded` route and dormant notification handler. Sprint 164 made two more events reach you: an accepted offer and a cancelled exchange. Jobs now hold only ids, never names, titles or messages. [ADR-099](ADR-099-inventories-and-directed-requests.md) and [ADR-100](ADR-100-skill-visibility-and-endorsements.md) keep separate queues of their own.
 
 ## For builders
 
@@ -190,3 +190,17 @@ fan-out was unreachable for the same reason and is removed with it, without addi
 feature. `match_accepted` remains intentionally unconsumed: a template does not justify inventing a consumer. Notification
 now registers exactly sixteen routed handlers, while the dedicated completion and directed-notification registrations
 remain unchanged. The source scanner and blocking registry comparison continue to enforce this contract.
+
+### Amendment (Sprint 164, 2027-01-02): jobs hold ids only, and two exchange events have a consumer
+
+**Payloads are listed.** `packages/shared/events/payloads.ts` names, for each routed and dedicated event, the fields a job may
+carry: ids, numbers, times, and words that the database itself limits. The publisher and the dedicated queues refuse anything
+else. In production the field is left out and its name is logged. Redis is out of reach of retention and of a member who leaves,
+so nothing that a person wrote, and no name or address, is stored there. Consumers look words up when the job runs. At start-up
+a consumer removes finished jobs that hold more than that, and failed jobs are kept for 30 days instead of for good.
+
+**`match_accepted` and `match_cancelled` are routed.** The Sprint 150 amendment left `match_accepted` unconsumed because a
+template doesn't justify a consumer. The reason is now a member's need that the maintainer approved: the person who didn't press
+accept hears that an offer was accepted, and the other person of an exchange in progress hears that it was cancelled. A cancelled
+notice has the same words whoever caused it. Notification registers twenty routed handlers; the dedicated ones are unchanged.
+See [ADR-115](ADR-115-account-email-and-signing-out-everywhere.md).
